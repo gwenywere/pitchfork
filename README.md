@@ -6,7 +6,8 @@ Se publica en https://gwenywere.github.io/pitchfork/
 - **¿Se ha ablandado?**: cómo han cambiado las notas de los discos nuevos desde 1996.
 - **Pitchfork y España**: artistas de España y Latinoamérica, y todos los discos de artistas españoles.
 - **Buscar discos**: filtros por nota, año, género, país y crítico; los filtros quedan en el
-  enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga en CSV.
+  enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga como
+  lista de Spotify (CSV con las columnas de Exportify, una canción por disco).
 
 ## Datos
 
@@ -17,6 +18,7 @@ Los datos salen de la carpeta `../pitchfork`:
 | `data/fork_data_<fecha>.tsv` | todas las reseñas, también las recuperadas del Internet Archive (filas `wayback__…`) |
 | `data/fork_data_prepared_<fecha>.tsv` | lo mismo con los géneros completados con Last.fm (solo se usan los géneros) |
 | `data/wayback_reviews.json` | lo que se sabe de la fecha de cada reseña recuperada |
+| `spotify_match_cache.json` | las búsquedas en Spotify de `fork_playlist.py`: disco encontrado y sus canciones con su popularidad |
 
 Para rehacer los datos de la página después de actualizar `../pitchfork`:
 
@@ -24,9 +26,18 @@ Para rehacer los datos de la página después de actualizar `../pitchfork`:
 python scripts/build_data.py
 ```
 
-Escribe `data/story.json` (los gráficos, 30 KB) y `data/reviews.json` (el buscador, unos 5 MB;
-GitHub Pages lo sirve comprimido, ~1,3 MB). Después, sube `BG.DATA_V` en `js/common.js`
+Escribe `data/story.json` (los gráficos, 30 KB), `data/reviews.json` (el buscador, unos 5 MB;
+GitHub Pages lo sirve comprimido, ~1,3 MB) y `data/spotify.json` (la canción de cada disco, fila
+a fila con `reviews.json`; solo se descarga al pulsar «Descargar lista de Spotify»). Después, sube `BG.DATA_V` en `js/common.js`
 para que los navegadores no mezclen datos nuevos con los viejos.
+
+Para buscar en Spotify los discos que faltan (necesita las claves de Spotify en `../pitchfork/.env`;
+solo consulta el catálogo, no toca tu cuenta):
+
+```bash
+cd ../pitchfork
+python fork_playlist.py lista.tsv        # un TSV con columnas artist y album
+```
 
 `scripts/espana.json` es la lista revisada a mano de artistas de España: el país que da
 MusicBrainz tiene errores (The Zombies salían como españoles, Migala como estadounidenses).

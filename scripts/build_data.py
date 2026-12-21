@@ -3,6 +3,8 @@
 
   data/story.json    aggregates for the charts (small, loads first)
   data/reviews.json  every review, compact, for the explorer
+  data/spotify.json  one Spotify song per review (the album's most popular one),
+                     row by row with reviews.json; loaded only for the CSV download
 
 Inputs (the latest file of each kind, by the date in its name):
   ../pitchfork/data/fork_data_<date>.tsv           every review, including the
@@ -11,6 +13,7 @@ Inputs (the latest file of each kind, by the date in its name):
   ../pitchfork/data/fork_data_prepared_<date>.tsv  genres filled in from Last.fm
   ../pitchfork/data/wayback_reviews.json           what is known about the dates of
                                                    the recovered reviews
+  ../pitchfork/spotify_match_cache.json            Spotify matches made by fork_playlist.py
   scripts/espana.json                              hand-checked list of Spanish artists
 
 Usage:  python scripts/build_data.py [--pitchfork ../pitchfork]
@@ -21,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import time
 from datetime import date
 from pathlib import Path
 
@@ -274,6 +278,68 @@ def build_reviews(df: pd.DataFrame) -> dict:
             "genres": genres, "reviewers": reviewers, "rows": rows}
 
 
+def _norm(s: str) -> str:
+    """fork_playlist.py's normalisation; falls back to plain lowercase for
+    names with no Latin letters, which would otherwise all normalise to ''."""
+    s = (s or "").lower()
+    t = re.sub(r"[^a-z0-9]+", "", re.sub(r"\[.*?\]|\(.*?\)", " ", s))
+    return t or s.strip()
+
+
+def _artist(s: str) -> str:
+    s = re.sub(r"^the\s+", "", (s or "").lower().replace("&", " and ").strip())
+    return _norm(s)
+
+
+def same_artist(pf: str, sp: str) -> bool:
+    """Spotify's artist is Pitchfork's, or one of the names in a credit like
+    'Ives Ensemble, Morton Feldman'. Compilations never count: 'Various
+    Artists' on Spotify is any other compilation."""
+    if (pf or "").strip().lower() == "various artists":
+        return False
+    want = _artist(sp)
+    if _artist(pf) == want:
+        return True
+    parts = re.split(r",|/|&|\band\b|\bwith\b|\bfeat\.?|\bx\b", pf or "", flags=re.I)
+    return any(len(_artist(x)) >= 4 and _artist(x) == want for x in parts)
+
+
+def build_spotify(reviews: dict, cache_path: Path) -> dict:
+    """The song each review's album contributes to a playlist: its most popular
+    track on Spotify. A match is 'exact' when Spotify has the same artist and
+    album title, 'fuzzy' when only the artist agrees (another edition or a
+    compilation); matches by a different artist are dropped."""
+    cache = {}
+    for attempt in range(5):           # fork_playlist.py may be rewriting the file right now
+        try:
+            cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+            break
+        except json.JSONDecodeError:
+            time.sleep(2)
+    else:
+        raise SystemExit(f"{cache_path} is not valid JSON")
+    rows, n_exact, n_fuzzy = [], 0, 0
+    for r in reviews["rows"]:
+        e = cache.get(f"{r[0]}::{r[1]}")
+        m = (e or {}).get("match")
+        tracks = [t for t in (e or {}).get("tracks") or [] if t.get("id")]
+        if not m or not tracks:
+            rows.append(None)
+            continue
+        exact = m.get("confidence") == "exact" or (
+            same_artist(r[0], m.get("artist")) and _artist(m.get("name")) == _artist(r[1]))
+        if not exact and not same_artist(r[0], m.get("artist")):
+            rows.append(None)
+            continue
+        t = max(tracks, key=lambda t: t.get("popularity") or 0)
+        n_exact += exact
+        n_fuzzy += not exact
+        rows.append([t["id"], t["name"], m.get("name"), m.get("artist"), t.get("popularity"), int(exact)])
+    print(f"  Spotify: {n_exact:,} exact + {n_fuzzy:,} same-artist matches of {len(rows):,} reviews "
+          f"({len(cache):,} albums looked up)")
+    return {"cols": ["track_id", "track", "album", "artist", "popularity", "exact"], "rows": rows}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--pitchfork", default=str(SITE.parent / "pitchfork"))
@@ -281,13 +347,14 @@ def main():
     df, meta = load(Path(a.pitchfork))
     story = build_story(df, meta)
     reviews = build_reviews(df)
-    for name, obj in (("story.json", story), ("reviews.json", reviews)):
+    spotify = build_spotify(reviews, Path(a.pitchfork) / "spotify_match_cache.json")
+    for name, obj in (("story.json", story), ("reviews.json", reviews), ("spotify.json", spotify)):
         (SITE / "data" / name).write_text(
             json.dumps(clean(obj), ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     t = story["totals"]
     print(f"{t['reviews']:,} reviews ({t['recovered']:,} recovered: {t['recovered_era']:,} before 2000, "
           f"{t['recovered_later']:,} undated), {t['new_albums_in_series']:,} new albums in the series")
-    for f in ("story.json", "reviews.json"):
+    for f in ("story.json", "reviews.json", "spotify.json"):
         print(f"  data/{f}: {(SITE / 'data' / f).stat().st_size / 1e6:.2f} MB")
 
 

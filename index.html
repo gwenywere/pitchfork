@@ -121,6 +121,8 @@
       <dd>Los gráficos solo cuentan discos nuevos, sin reediciones ni las reseñas de clásicos de los domingos, que se puntúan con otro criterio. Para las reseñas recuperadas se descartan las de discos que, según MusicBrainz, salieron mucho antes.</dd>
       <dt>Una curiosidad</dt>
       <dd>Las reseñas de 2000 que no están en la web actual de Pitchfork son más duras que las que sí están. Parece que, al cambiar de web, Pitchfork no se llevó todas las reseñas antiguas.</dd>
+      <dt>La lista de Spotify</dt>
+      <dd>Cada disco aporta su canción más escuchada según la popularidad que da Spotify, que no es el número real de reproducciones. El disco se busca por artista y título; si Spotify no lo tiene, se usa otro del mismo artista (una reedición o un recopilatorio) y el archivo lo marca como «same artist». Los discos que no aparecen no van en la lista. El archivo usa las columnas de <a href="https://exportify.net/">Exportify</a>, que leen Soundiiz, TuneMyMusic y otras herramientas.</dd>
       <dt>Los países</dt>
       <dd>El país del artista viene de MusicBrainz y tiene errores; la lista de artistas españoles se ha revisado a mano.</dd>
     </dl>
@@ -168,7 +170,7 @@
 <header>
   <p class="bg-eyebrow">Buscador · <span data-k="totals.reviews">—</span> reseñas</p>
   <h1 class="bg-title">Buscar discos</h1>
-  <p class="bg-lede">Filtra por nota, año, género, país o crítico, y copia la lista para pasarla a Spotify u otra plataforma con <a href="https://soundiiz.com/">Soundiiz</a> o <a href="https://www.tunemymusic.com/">TuneMyMusic</a>. El enlace de la página guarda los filtros, así que puedes compartir tu lista.</p>
+  <p class="bg-lede">Filtra por nota, año, género, país o crítico, y descarga el resultado como lista de Spotify: una canción por disco, la más escuchada. Se importa en Spotify con <a href="https://soundiiz.com/">Soundiiz</a> o <a href="https://www.tunemymusic.com/">TuneMyMusic</a>. El enlace de la página guarda los filtros, así que puedes compartir tu lista.</p>
 </header>
 
 <section class="bg-card" aria-label="Filtros">
@@ -200,8 +202,8 @@
         <option value="nota">Nota, de más a menos</option><option value="nota-asc">Nota, de menos a más</option>
         <option value="reciente">Más recientes</option><option value="antigua">Más antiguas</option><option value="artista">Artista, A–Z</option>
       </select></label>
-      <button type="button" class="bg-btn bg-btn-main" id="ex-copy">Copiar lista</button>
-      <button type="button" class="bg-btn" id="ex-csv">Descargar CSV</button>
+      <button type="button" class="bg-btn" id="ex-copy">Copiar lista</button>
+      <button type="button" class="bg-btn bg-btn-main" id="ex-csv">Descargar lista de Spotify (CSV)</button>
       <button type="button" class="bg-btn" id="ex-reset">Quitar filtros</button>
     </div>
   </div>
@@ -219,8 +221,8 @@
 </div>
 </main>
 <script src="js/d3.v7.min.js"></script>
-<script src="js/common.js?v=1"></script>
+<script src="js/common.js?v=2"></script>
 <script src="js/story.js?v=1"></script>
-<script src="js/explorer.js?v=1"></script>
+<script src="js/explorer.js?v=2"></script>
 </body>
 </html>

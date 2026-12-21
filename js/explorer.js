@@ -1,4 +1,4 @@
-// Explorer: filter every review, show covers, copy the list or download it as CSV.
+// Explorer: filter every review, show covers, copy the list or download it as a Spotify playlist CSV.
 // The filters live in the address (#explorar?min=9&genero=Rap), so a list can be shared.
 
 (() => {
@@ -20,7 +20,7 @@
   function prepare(data) {
     D = data;
     const c = Object.fromEntries(data.cols.map((k, i) => [k, i])), fl = data.flags;
-    rows = data.rows.map((r) => {
+    rows = data.rows.map((r, i) => {
       const f = r[c.flags], archive = !!(f & fl.archive), d = r[c.date];
       const before = archive && d ? +d.slice(1, 5) : null;     // archived pages: published by this year
       const sortDate = !archive ? d : d && d[0] === '~' ? d.slice(1) + '-15' : r[c.year] ? r[c.year] + '-06-30' : d ? d.slice(1) + '-00' : '1996-00-00';
@@ -30,7 +30,7 @@
         bnm: !!(f & fl.bnm), bnr: !!(f & fl.bnr), isNew: !!(f & fl.new), archive, spa: !!(f & fl.spa),
         url: r[c.url] ? (archive ? WB + r[c.url] : r[c.url].startsWith('http') ? r[c.url] : `https://pitchfork.com/reviews/albums/${r[c.url]}/`) : null,
         img: r[c.img] ? (archive ? WB + r[c.img] : pfImg(r[c.img])) : null,
-        key: norm(r[c.artist] + ' ' + r[c.album])
+        key: norm(r[c.artist] + ' ' + r[c.album]), i
       };
     });
     const ys = rows.filter((r) => r.y).map((r) => r.y);
@@ -158,15 +158,45 @@
     catch (e) { const t = BG.el('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
     status.textContent = `Copiados ${BG.int(result.length)} discos, uno por línea («Artista - Disco»). Pégalos en Soundiiz o TuneMyMusic para crear la lista.`;
   }
-  function csv() {
+  // The CSV is a Spotify playlist in Exportify's layout (Track URI, Track Name,
+  // Album Name, Artist Name(s), Popularity…), which Soundiiz, TuneMyMusic and
+  // other importers read. One song per album: its most popular on Spotify.
+  let SP = null;
+  const loadSpotify = () => SP || (SP = BG.getJSON('data/spotify.json').catch((e) => { SP = null; throw e; }));
+  async function csv() {
     if (!result.length) return;
-    const q = (v) => { const s = v == null ? '' : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const head = ['artista', 'disco', 'nota', 'fecha', 'año', 'genero', 'critico', 'pais', 'best_new_music', 'recuperada_del_archivo', 'enlace'];
-    const lines = result.map((r) => [r.artist, r.album, r.score, r.archive ? dateTxt(r) : r.d, r.y ?? '', D.genres[r.genre], r.reviewer, r.country,
-      r.bnm ? 'sí' : '', r.archive ? 'sí' : '', r.url].map(q).join(','));
-    const blob = new Blob(['﻿' + head.join(',') + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchfork-lista.csv'; a.click();
+    const btn = $('ex-csv');
+    btn.disabled = true;
+    status.textContent = 'Preparando la lista de Spotify…';
+    let sp;
+    try { sp = await loadSpotify(); }
+    catch (e) { status.textContent = 'No se han podido cargar las canciones de Spotify.'; btn.disabled = false; return; }
+    btn.disabled = false;
+    if (sp.rows.length !== D.rows.length) { status.textContent = 'Las canciones de Spotify no corresponden a estas reseñas: recarga la página.'; return; }
+    const c = Object.fromEntries(sp.cols.map((k, i) => [k, i]));
+    const q = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = ['Track URI', 'Track Name', 'Album Name', 'Artist Name(s)', 'Popularity',
+      'Pitchfork Artist', 'Pitchfork Album', 'Pitchfork Score', 'Review Date', 'Best New Music', 'Match', 'Review URL'];
+    const seen = new Set(), lines = [];
+    let missing = 0, fuzzy = 0;
+    for (const r of result) {
+      const s = sp.rows[r.i];
+      if (!s) { missing++; continue; }
+      if (seen.has(s[c.track_id])) continue;               // the same album reviewed twice
+      seen.add(s[c.track_id]);
+      if (!s[c.exact]) fuzzy++;
+      lines.push([`spotify:track:${s[c.track_id]}`, s[c.track], s[c.album], s[c.artist], s[c.popularity],
+        r.artist, r.album, r.score, r.archive ? dateTxt(r) : r.d, r.bnm ? 'yes' : '', s[c.exact] ? 'exact' : 'same artist', r.url].map(q).join(','));
+    }
+    if (!lines.length) { status.textContent = 'Ninguno de estos discos está en Spotify (o aún no se ha buscado).'; return; }
+    const blob = new Blob([head.join(',') + '\n' + lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+    const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchfork-spotify.csv'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const n = BG.int(lines.length);
+    status.textContent = `Descargada una lista de Spotify con ${n} ${lines.length === 1 ? 'canción' : 'canciones'}, la más escuchada de cada disco.`
+      + (fuzzy ? ` En ${BG.int(fuzzy)} Spotify no tiene ese disco exacto y la canción es de otro del mismo artista.` : '')
+      + (missing ? ` ${BG.int(missing)} ${missing === 1 ? 'disco no está' : 'discos no están'} en Spotify y no van en la lista.` : '')
+      + ' Impórtala en Spotify con Soundiiz o TuneMyMusic.';
   }
 
   // ---------- presets

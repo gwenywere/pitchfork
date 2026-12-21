@@ -1,6 +1,6 @@
 // Shared helpers: Spanish number formats, tabs, tooltips, legends, chart/table toggle.
 window.BG = window.BG || {};
-BG.DATA_V = '1';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
+BG.DATA_V = '2';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
 
 // ---------- numbers (es-ES: decimal comma; no thousands separator below 10 000, as the RAE recommends)
 const esLoc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['', ' €'] });
