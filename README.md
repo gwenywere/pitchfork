@@ -1,13 +1,24 @@
 # ¿Se ha ablandado Pitchfork?
 
 Página estática (GitHub Pages) con treinta años de notas de Pitchfork y un buscador de discos.
-Se publica en https://gwenywere.github.io/pitchfork/
+Se publica en https://gwenywere.github.io/pitchfork/ (español) y
+https://gwenywere.github.io/pitchfork/en/ (inglés).
 
 - **¿Se ha ablandado?**: cómo han cambiado las notas de los discos nuevos desde 1996.
 - **Pitchfork y España**: artistas de España y Latinoamérica, y todos los discos de artistas españoles.
 - **Buscar discos**: filtros por nota, año, género, país y crítico; los filtros quedan en el
   enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga como
   lista de Spotify (CSV con las columnas de Exportify, una canción por disco).
+
+## Dos idiomas
+
+- `index.html` (español) y `en/index.html` (inglés) tienen la misma estructura y los mismos
+  `id`: un cambio en una hay que hacerlo también en la otra.
+- Los textos que escribe JavaScript van en pares `BG.tr('español', 'English')`. El idioma
+  sale de `<html lang>`, y `<html data-root="../">` le dice a la versión inglesa dónde está `data/`.
+- Los nombres de los filtros en el enlace (`#explorar?min=9&genero=1`) son los mismos en los dos
+  idiomas, y el enlace «English» / «Español» los conserva.
+- `img/og.png` e `img/og-en.png` son las imágenes para compartir de cada versión.
 
 ## Datos
 

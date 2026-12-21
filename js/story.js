@@ -1,4 +1,5 @@
 // The story: charts for "¿Se ha ablandado?" and "Pitchfork y España", from data/story.json.
+// Every text goes through BG.tr(spanish, english).
 
 (() => {
   const ERA = '1996–99', MID = '2005–09', RECENT = '2020–26';
@@ -19,7 +20,8 @@
   const card = (id) => document.getElementById(id);
   const part = (id, kind) => card(id).querySelector(`[data-${kind}]`);
   const eraKey = (p) => p === ERA ? 'era' : p === MID ? 'mid' : 'recent';
-  const binLabel = (i) => i === 19 ? '9,5–10' : `${BG.n(i / 2, 1)}–${BG.n(i / 2 + 0.4, 1)}`;
+  const binLabel = (i) => i === 19 ? `${BG.n(9.5, 1)}–10` : `${BG.n(i / 2, 1)}–${BG.n(i / 2 + 0.4, 1)}`;
+  const tr = BG.tr, P = BG.PCT;
   const binColor = (i) => i < 10 ? C.lo : i >= 18 ? C.hi : C.rest;
   const pLabel = (p) => p === ERA ? '1996–99' : p;
 
@@ -28,23 +30,26 @@
     const el = part('c-hist', 'chart');
     el.replaceChildren();
     BG.legend(part('c-hist', 'legend'), [
-      { label: 'Menos de 5', color: C.lo }, { label: 'De 5 a 8,9', color: C.rest }, { label: '9 o más', color: C.hi }]);
+      { label: tr('Menos de 5', 'Under 5'), color: C.lo }, { label: tr('De 5 a 8,9', '5 to 8.9'), color: C.rest }, { label: tr('9 o más', '9 or higher'), color: C.hi }]);
     const eras = [ERA, MID, RECENT];
     const ymax = d3.max(eras, (e) => d3.max(S.hist[e]));
     const ticks = d3.ticks(0, ymax, 3); if (ticks[ticks.length - 1] < ymax) ticks.push(ticks[ticks.length - 1] + (ticks[1] - ticks[0]));
-    for (const e of eras) {
+    // All panels go in before any is measured: with auto-fit, a lone first panel spans the whole row.
+    const boxes = eras.map(() => el.appendChild(BG.el('div', 'bg-mini')));
+    for (const [k, e] of eras.entries()) {
       const st = S.eras[e];
-      const box = BG.el('div', 'bg-mini'); el.append(box);
+      const box = boxes[k];
       box.append(BG.el('h3', 'bg-mini-t', e === ERA ? '1996–99' : e));
-      box.append(BG.el('p', 'bg-mini-s', `${BG.int(st.n)} discos · 9 o más: ${BG.pct(st.ge9)} % · menos de 5: ${BG.pct(st.lt5)} %`));
+      box.append(BG.el('p', 'bg-mini-s', tr(`${BG.int(st.n)} discos · 9 o más: ${BG.pct(st.ge9)} % · menos de 5: ${BG.pct(st.lt5)} %`,
+        `${BG.int(st.n)} albums · 9 or higher: ${BG.pct(st.ge9)}% · under 5: ${BG.pct(st.lt5)}%`)));
       const W = BG.width(box, 220), H = 170, top = 10, bottom = 22, left = 34, right = 4;
-      const svg = svgIn(box, W, H, `Reparto de las notas, ${e}`);
+      const svg = svgIn(box, W, H, tr(`Reparto de las notas, ${e}`, `Score distribution, ${e}`));
       const bw = (W - left - right) / 20, x = (i) => left + i * bw;
       const y = d3.scaleLinear().domain([0, ticks[ticks.length - 1]]).range([H - bottom, top]);
       svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', left).attr('x2', W - right)
         .attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).style('stroke', (d) => d === 0 ? C.axis : C.grid);
       svg.append('g').selectAll('text').data(ticks).join('text').attr('x', left - 6).attr('y', (d) => y(d)).attr('dy', '0.35em')
-        .attr('text-anchor', 'end').text((d) => BG.int(d) + ' %');
+        .attr('text-anchor', 'end').text((d) => BG.int(d) + P);
       const w = Math.min(24, bw - 2);
       svg.append('g').selectAll('path').data(S.hist[e].map((v, i) => ({ v, i }))).join('path')
         .attr('d', (d) => d.v > 0 ? bar(x(d.i) + (bw - w) / 2, y(d.v), w, y(0) - y(d.v), 'top') : null)
@@ -54,9 +59,9 @@
       const tip = BG.tip(box);
       BG.hover(svg.append('g').selectAll('rect').data(S.hist[e].map((v, i) => ({ v, i }))).join('rect').attr('class', 'bg-hit')
         .attr('x', (d) => x(d.i)).attr('width', bw).attr('y', top).attr('height', H - bottom - top), tip,
-        (d) => [`${e === ERA ? '1996–99' : e} · nota ${binLabel(d.i)}`, [[binColor(d.i), ' % de los discos', BG.pct(d.v)]]]);
+        (d) => [`${e === ERA ? '1996–99' : e} · ${tr('nota', 'score')} ${binLabel(d.i)}`, [[binColor(d.i), tr(' % de los discos', '% of albums'), BG.pct(d.v)]]]);
     }
-    BG.table(part('c-hist', 'table'), ['Nota', '1996–99 (%)', '2005–09 (%)', '2020–26 (%)'],
+    BG.table(part('c-hist', 'table'), [tr('Nota', 'Score'), '1996–99 (%)', '2005–09 (%)', '2020–26 (%)'],
       d3.range(20).map((i) => [binLabel(i), ...eras.map((e) => BG.pct(S.hist[e][i], 1))]));
   }
 
@@ -65,12 +70,12 @@
     const el = part('c-band', 'chart');
     el.replaceChildren();
     BG.legend(part('c-band', 'legend'), [
-      { label: 'Nota mediana', color: C.acc, kind: 'line' },
-      { label: 'Mitad central de las notas (del 25 % al 75 %)', color: C.acc, opacity: 0.32 },
-      { label: 'Ocho de cada diez (del 10 % al 90 %)', color: C.acc, opacity: 0.14 }]);
+      { label: tr('Nota mediana', 'Median score'), color: C.acc, kind: 'line' },
+      { label: tr('Mitad central de las notas (del 25 % al 75 %)', 'Middle half of scores (25th to 75th percentile)'), color: C.acc, opacity: 0.32 },
+      { label: tr('Ocho de cada diez (del 10 % al 90 %)', 'Eight in ten (10th to 90th percentile)'), color: C.acc, opacity: 0.14 }]);
     const rows = S.by_period, era = rows[0], yrs = rows.slice(1).map((r) => ({ ...r, yr: +r.period }));
     const W = BG.width(el), H = 300, top = 16, bottom = 28, left = 28, right = 40;
-    const svg = svgIn(el, W, H, 'Nota mediana y reparto de las notas cada año');
+    const svg = svgIn(el, W, H, tr('Nota mediana y reparto de las notas cada año', 'Median score and spread of scores each year'));
     const x = d3.scaleLinear().domain([1995.6, yrs[yrs.length - 1].yr + 0.4]).range([left, W - right]);
     const y = d3.scaleLinear().domain([3, 10]).range([H - bottom, top]);
     const yt = d3.range(3, 11);
@@ -103,12 +108,13 @@
       x0: i === 0 ? (ex1 + x(2000)) / 2 : (x(d.yr - 1) + x(d.yr)) / 2, x1: i === yrs.length - 1 ? W : (x(d.yr) + x(d.yr + 1)) / 2 }))];
     BG.hover(svg.append('g').selectAll('rect').data(pts).join('rect').attr('class', 'bg-hit')
       .attr('x', (d) => d.x0).attr('width', (d) => d.x1 - d.x0).attr('y', top).attr('height', H - bottom - top), tip,
-      (d) => [pLabel(d.period), [[C.acc, ' nota mediana', BG.n(d.median)], [null, ' nota media', BG.n(d.mean, 2)],
-        [null, ' la mitad central', `${BG.n(d.p25)}–${BG.n(d.p75)}`], [null, ' ocho de cada diez', `${BG.n(d.p10)}–${BG.n(d.p90)}`],
-        [null, ' discos nuevos', BG.int(d.n)]]])
+      (d) => [pLabel(d.period), [[C.acc, tr(' nota mediana', ' median score'), BG.n(d.median)], [null, tr(' nota media', ' average score'), BG.n(d.mean, 2)],
+        [null, tr(' la mitad central', ' middle half'), `${BG.n(d.p25)}–${BG.n(d.p75)}`], [null, tr(' ocho de cada diez', ' eight in ten'), `${BG.n(d.p10)}–${BG.n(d.p90)}`],
+        [null, tr(' discos nuevos', ' new albums'), BG.int(d.n)]]])
       .on('mouseenter focus', (event, d) => { cross.attr('x1', d.cx).attr('x2', d.cx).style('opacity', 1); dot.attr('cx', d.cx).attr('cy', y(d.median)).style('opacity', 1); })
       .on('mouseleave blur', () => { cross.style('opacity', 0); dot.style('opacity', 0); tip.hide(); });
-    BG.table(part('c-band', 'table'), ['Año', 'Discos', 'Media', 'Mediana', '25 %', '75 %', '10 %', '90 %', 'Desviación típica'],
+    BG.table(part('c-band', 'table'), tr(['Año', 'Discos', 'Media', 'Mediana', '25 %', '75 %', '10 %', '90 %', 'Desviación típica'],
+      ['Year', 'Albums', 'Average', 'Median', '25th pct.', '75th pct.', '10th pct.', '90th pct.', 'Standard deviation']),
       rows.map((r) => [pLabel(r.period), BG.int(r.n), BG.n(r.mean, 2), BG.n(r.median), BG.n(r.p25), BG.n(r.p75), BG.n(r.p10), BG.n(r.p90), BG.n(r.sd, 2)]));
   }
 
@@ -116,10 +122,10 @@
   function drawExt() {
     const el = part('c-ext', 'chart');
     el.replaceChildren();
-    BG.legend(part('c-ext', 'legend'), [{ label: 'Con un 9 o más', color: C.hi }, { label: 'Con menos de 5', color: C.lo }]);
+    BG.legend(part('c-ext', 'legend'), [{ label: tr('Con un 9 o más', '9 or higher'), color: C.hi }, { label: tr('Con menos de 5', 'Under 5'), color: C.lo }]);
     const rows = S.by_period, keys = [rows[0].period, '·', ...rows.slice(1).map((r) => r.period)];
     const W = BG.width(el), H = 300, top = 18, bottom = 26, left = 40, right = 8;
-    const svg = svgIn(el, W, H, 'Porcentaje de discos con un 9 o más y con menos de 5, cada año');
+    const svg = svgIn(el, W, H, tr('Porcentaje de discos con un 9 o más y con menos de 5, cada año', 'Share of albums scoring 9 or higher and under 5, each year'));
     const x = d3.scaleBand().domain(keys).range([left, W - right]).paddingInner(0);
     const up = d3.max(rows, (r) => r.ge9), dn = d3.max(rows, (r) => r.lt5);
     const y = d3.scaleLinear().domain([-dn * 1.1, up * 1.12]).nice().range([H - bottom, top]);
@@ -127,7 +133,7 @@
     svg.append('g').selectAll('line').data(yt).join('line').attr('x1', left).attr('x2', W - right)
       .attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).style('stroke', (d) => d === 0 ? C.axis : C.grid);
     svg.append('g').selectAll('text').data(yt).join('text').attr('x', left - 6).attr('y', (d) => y(d)).attr('dy', '0.35em')
-      .attr('text-anchor', 'end').text((d) => BG.int(Math.abs(d)) + ' %');
+      .attr('text-anchor', 'end').text((d) => BG.int(Math.abs(d)) + P);
     const bw = x.bandwidth(), w = Math.min(24, bw - 2), bx = (p) => x(p) + (bw - w) / 2;
     const g = svg.append('g');
     g.selectAll('path.u').data(rows.filter((r) => r.ge9 > 0)).join('path').attr('class', 'u')
@@ -142,28 +148,29 @@
     // direct labels: first block and last year
     for (const r of [rows[0], rows[rows.length - 1]]) {
       const cx = x(r.period) + bw / 2, anchor = r === rows[0] ? 'start' : 'end', dx = r === rows[0] ? -w / 2 : w / 2;
-      svg.append('text').attr('class', 'bg-strong').attr('x', cx + dx).attr('y', y(r.ge9) - 6).attr('text-anchor', anchor).text(BG.pct(r.ge9) + ' %');
-      svg.append('text').attr('class', 'bg-strong').attr('x', cx + dx).attr('y', y(-r.lt5) + 14).attr('text-anchor', anchor).text(BG.pct(r.lt5) + ' %');
+      svg.append('text').attr('class', 'bg-strong').attr('x', cx + dx).attr('y', y(r.ge9) - 6).attr('text-anchor', anchor).text(BG.pct(r.ge9) + P);
+      svg.append('text').attr('class', 'bg-strong').attr('x', cx + dx).attr('y', y(-r.lt5) + 14).attr('text-anchor', anchor).text(BG.pct(r.lt5) + P);
     }
     const tip = BG.tip(el);
     BG.hover(svg.append('g').selectAll('rect').data(rows).join('rect').attr('class', 'bg-hit')
       .attr('x', (r) => x(r.period)).attr('width', bw).attr('y', top).attr('height', H - bottom - top), tip,
-      (r) => [pLabel(r.period), [[C.hi, ` con 9 o más (${BG.int(r.n_ge9)})`, BG.pct(r.ge9) + ' %'],
-        [C.lo, ` con menos de 5 (${BG.int(r.n_lt5)})`, BG.pct(r.lt5) + ' %'], [null, ' discos nuevos', BG.int(r.n)]]]);
-    BG.table(part('c-ext', 'table'), ['Año', 'Discos', '9 o más (%)', '9 o más', 'Menos de 5 (%)', 'Menos de 5'],
+      (r) => [pLabel(r.period), [[C.hi, tr(` con 9 o más (${BG.int(r.n_ge9)})`, ` 9 or higher (${BG.int(r.n_ge9)})`), BG.pct(r.ge9) + P],
+        [C.lo, tr(` con menos de 5 (${BG.int(r.n_lt5)})`, ` under 5 (${BG.int(r.n_lt5)})`), BG.pct(r.lt5) + P], [null, tr(' discos nuevos', ' new albums'), BG.int(r.n)]]]);
+    BG.table(part('c-ext', 'table'), tr(['Año', 'Discos', '9 o más (%)', '9 o más', 'Menos de 5 (%)', 'Menos de 5'],
+      ['Year', 'Albums', '9 or higher (%)', '9 or higher', 'Under 5 (%)', 'Under 5']),
       rows.map((r) => [pLabel(r.period), BG.int(r.n), BG.pct(r.ge9, 1), BG.int(r.n_ge9), BG.pct(r.lt5, 1), BG.int(r.n_lt5)]));
   }
 
   // ---------------------------------------------------------------- 4. critics
-  const yearsTxt = (c) => `${c.first === 1996 ? 'años 90' : c.first}–${c.last}`;
+  const yearsTxt = (c) => `${c.first === 1996 ? tr('años 90', '1990s') : c.first}–${c.last}`;
   function drawCritics() {
     const el = part('c-critics', 'chart');
     el.replaceChildren();
-    BG.legend(part('c-critics', 'legend'), [{ label: 'Más generoso que la media', color: C.hi }, { label: 'Más duro', color: C.lo }]);
+    BG.legend(part('c-critics', 'legend'), [{ label: tr('Más generoso que la media', 'More generous than average'), color: C.hi }, { label: tr('Más duro', 'Harsher'), color: C.lo }]);
     const all = [...S.critics].sort((a, b) => b.dev - a.dev), N = 10;
-    const groups = [['Los más generosos', all.slice(0, N)], ['Los más duros', all.slice(-N)]];
+    const groups = [[tr('Los más generosos', 'Most generous'), all.slice(0, N)], [tr('Los más duros', 'Harshest'), all.slice(-N)]];
     const W = BG.width(el), rowH = 26, headH = 30, top = 4;
-    const svg = svgIn(el, W, 10, 'Críticos más generosos y más duros');
+    const svg = svgIn(el, W, 10, tr('Críticos más generosos y más duros', 'The most generous and the harshest critics'));
     const names = all.slice(0, N).concat(all.slice(-N)).map((c) => c.name);
     const lw = BG.labelWidth(svg, names) + 14, narrow = lw > W * 0.42 || W < 560;
     const left = narrow ? 8 : lw, right = 52, x0 = narrow ? 0 : lw;
@@ -186,9 +193,9 @@
         g.append('text').attr('x', c.dev >= 0 ? v + 6 : v - 6).attr('y', cy).attr('dy', '0.35em')
           .attr('text-anchor', c.dev >= 0 ? 'start' : 'end').text(BG.sgn(c.dev));
         BG.hover(g.append('rect').attr('class', 'bg-hit').attr('x', 0).attr('width', W).attr('y', yy).attr('height', rowH + (narrow ? 14 : 0)).datum(c), tip,
-          (d) => [`${d.name} · ${yearsTxt(d)}`, [[d.dev >= 0 ? C.hi : C.lo, ' respecto a la media de sus años', BG.sgn(d.dev)],
-            [null, ' nota media', BG.n(d.mean, 2)], [null, ' reseñas de discos nuevos', BG.int(d.n)],
-            [null, ' con un 9 o más', BG.int(d.ge9)], [null, ' con menos de 5', BG.int(d.lt5)]]]);
+          (d) => [`${d.name} · ${yearsTxt(d)}`, [[d.dev >= 0 ? C.hi : C.lo, tr(' respecto a la media de sus años', ' vs. the average of those years'), BG.sgn(d.dev)],
+            [null, tr(' nota media', ' average score'), BG.n(d.mean, 2)], [null, tr(' reseñas de discos nuevos', ' new-album reviews'), BG.int(d.n)],
+            [null, tr(' con un 9 o más', ' scored 9 or higher'), BG.int(d.ge9)], [null, tr(' con menos de 5', ' scored under 5'), BG.int(d.lt5)]]]);
         yy += rowH + (narrow ? 14 : 0);
       });
       yy += 8;
@@ -197,7 +204,8 @@
       .attr('y1', plotTop + headH - 4).attr('y2', yy - 8).style('stroke', (d) => d === 0 ? C.axis : C.grid);
     svg.append('g').selectAll('text').data(ticks).join('text').attr('x', (d) => x(d)).attr('y', yy + 6).attr('text-anchor', 'middle').text((d) => BG.sgn(d, 1));
     svg.attr('height', yy + 14);
-    BG.table(part('c-critics', 'table'), ['Crítico', 'Años', 'Reseñas', 'Nota media', 'Diferencia', '9 o más', 'Menos de 5'],
+    BG.table(part('c-critics', 'table'), tr(['Crítico', 'Años', 'Reseñas', 'Nota media', 'Diferencia', '9 o más', 'Menos de 5'],
+      ['Critic', 'Years', 'Reviews', 'Average score', 'Difference', '9 or higher', 'Under 5']),
       all.map((c) => [c.name, yearsTxt(c), BG.int(c.n), BG.n(c.mean, 2), BG.sgn(c.dev), BG.int(c.ge9), BG.int(c.lt5)]));
   }
   BG.labelWidth = (svg, labels) => {
@@ -215,16 +223,17 @@
     const yt = d3.ticks(0, ymax, 2); if (yt[yt.length - 1] < ymax) yt.push(yt[yt.length - 1] + (yt[1] - yt[0]));
     for (const gen of S.genres) {
       const box = BG.el('div', 'bg-mini'); el.append(box);
-      box.append(BG.el('h3', 'bg-mini-t', gen.genre));
+      const gname = BG.genre(gen.genre);
+      box.append(BG.el('h3', 'bg-mini-t', gname));
       const first = gen.share[0], last = gen.share[gen.share.length - 1];
-      box.append(BG.el('p', 'bg-mini-s', `${BG.pct(first, 0)} % en 1996–99 · ${BG.pct(last, 0)} % en ${lastY}`));
+      box.append(BG.el('p', 'bg-mini-s', tr(`${BG.pct(first, 0)} % en 1996–99 · ${BG.pct(last, 0)} % en ${lastY}`, `${BG.pct(first, 0)}% in 1996–99 · ${BG.pct(last, 0)}% in ${lastY}`)));
       const W = BG.width(box, 220), H = 130, top = 8, bottom = 20, left = 34, right = 10;
-      const svg = svgIn(box, W, H, `${gen.genre}: porcentaje de los discos nuevos reseñados cada año`);
+      const svg = svgIn(box, W, H, tr(`${gname}: porcentaje de los discos nuevos reseñados cada año`, `${gname}: share of the new albums reviewed each year`));
       const x = d3.scaleLinear().domain([1995.6, lastY + 0.4]).range([left, W - right]);
       const y = d3.scaleLinear().domain([0, yt[yt.length - 1]]).range([H - bottom, top]);
       svg.append('g').selectAll('line').data(yt).join('line').attr('x1', left).attr('x2', W - right)
         .attr('y1', (d) => y(d)).attr('y2', (d) => y(d)).style('stroke', (d) => d === 0 ? C.axis : C.grid);
-      svg.append('g').selectAll('text').data(yt).join('text').attr('x', left - 6).attr('y', (d) => y(d)).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => BG.int(d) + ' %');
+      svg.append('g').selectAll('text').data(yt).join('text').attr('x', left - 6).attr('y', (d) => y(d)).attr('dy', '0.35em').attr('text-anchor', 'end').text((d) => BG.int(d) + P);
       const pts = yrs.map((yr, i) => ({ yr, v: gen.share[i + 1] }));
       const ex0 = x(1996), ex1 = x(1999.3);
       svg.append('line').attr('x1', ex0).attr('x2', ex1).attr('y1', y(first)).attr('y2', y(first)).style('stroke', C.acc).attr('stroke-width', 2).attr('stroke-linecap', 'round');
@@ -239,11 +248,11 @@
         ...pts.map((d, i) => ({ p: String(d.yr), v: d.v, cx: x(d.yr), x0: i === 0 ? (ex1 + x(2000)) / 2 : (x(d.yr - 1) + x(d.yr)) / 2, x1: i === pts.length - 1 ? W : (x(d.yr) + x(d.yr + 1)) / 2 }))];
       BG.hover(svg.append('g').selectAll('rect').data(bands).join('rect').attr('class', 'bg-hit')
         .attr('x', (d) => d.x0).attr('width', (d) => d.x1 - d.x0).attr('y', top).attr('height', H - bottom - top), tip,
-        (d) => [`${gen.genre} · ${pLabel(d.p)}`, [[C.acc, ' % de los discos nuevos', BG.pct(d.v, 1)]]])
+        (d) => [`${gname} · ${pLabel(d.p)}`, [[C.acc, tr(' % de los discos nuevos', '% of new albums'), BG.pct(d.v, 1)]]])
         .on('mouseenter focus', (event, d) => cross.attr('x1', d.cx).attr('x2', d.cx).style('opacity', 1))
         .on('mouseleave blur', () => { cross.style('opacity', 0); tip.hide(); });
     }
-    BG.table(part('c-genres', 'table'), ['Año', ...S.genres.map((g) => g.genre + ' (%)')],
+    BG.table(part('c-genres', 'table'), [tr('Año', 'Year'), ...S.genres.map((g) => BG.genre(g.genre) + ' (%)')],
       periods.map((p, i) => [pLabel(p), ...S.genres.map((g) => BG.pct(g.share[i], 1))]));
   }
 
@@ -251,10 +260,10 @@
   function drawLang() {
     const el = part('c-lang', 'chart');
     el.replaceChildren();
-    BG.legend(part('c-lang', 'legend'), [{ label: 'España', color: C.acc }, { label: 'Latinoamérica', color: C.rest }]);
+    BG.legend(part('c-lang', 'legend'), [{ label: tr('España', 'Spain'), color: C.acc }, { label: tr('Latinoamérica', 'Latin America'), color: C.rest }]);
     const rows = S.lang;
     const W = BG.width(el), H = 240, top = 18, bottom = 26, left = 30, right = 8;
-    const svg = svgIn(el, W, H, 'Reseñas de artistas de España y de Latinoamérica cada año');
+    const svg = svgIn(el, W, H, tr('Reseñas de artistas de España y de Latinoamérica cada año', 'Reviews of artists from Spain and Latin America each year'));
     const x = d3.scaleBand().domain(rows.map((r) => r.year)).range([left, W - right]);
     const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.spain + r.other)]).nice().range([H - bottom, top]);
     const yt = y.ticks(4).filter(Number.isInteger);
@@ -273,8 +282,8 @@
     const tip = BG.tip(el);
     BG.hover(svg.append('g').selectAll('rect').data(rows).join('rect').attr('class', 'bg-hit')
       .attr('x', (r) => x(r.year)).attr('width', bw).attr('y', top).attr('height', H - bottom - top), tip,
-      (r) => [String(r.year), [[C.acc, ' de artistas de España', BG.int(r.spain)], [C.rest, ' de Latinoamérica', BG.int(r.other)], [null, ' en total', BG.int(r.spain + r.other)]]]);
-    BG.table(part('c-lang', 'table'), ['Año', 'España', 'Latinoamérica', 'Total'],
+      (r) => [String(r.year), [[C.acc, tr(' de artistas de España', ' by artists from Spain'), BG.int(r.spain)], [C.rest, tr(' de Latinoamérica', ' from Latin America'), BG.int(r.other)], [null, tr(' en total', ' in total'), BG.int(r.spain + r.other)]]]);
+    BG.table(part('c-lang', 'table'), tr(['Año', 'España', 'Latinoamérica', 'Total'], ['Year', 'Spain', 'Latin America', 'Total']),
       rows.map((r) => [r.year, r.spain, r.other, r.spain + r.other]));
   }
 
@@ -287,7 +296,7 @@
     const es = all.findIndex((c) => c.code === 'ES');
     if (es >= N) rows = [...rows.slice(0, N - 1), all[es]];
     const W = BG.width(el), rowH = 24, top = 4;
-    const svg = svgIn(el, W, 10, 'Reseñas por país del artista, sin Estados Unidos ni Reino Unido');
+    const svg = svgIn(el, W, 10, tr('Reseñas por país del artista, sin Estados Unidos ni Reino Unido', "Reviews by artist's country, excluding the United States and the United Kingdom"));
     const names = rows.map((c) => BG.country(c.code));
     const left = Math.min(BG.labelWidth(svg, names) + 14, W * 0.4), right = 44;
     const x = d3.scaleLinear().domain([0, d3.max(rows, (c) => c.n)]).range([left, W - right]);
@@ -300,10 +309,10 @@
       svg.append('path').attr('d', bar(left, cy - h / 2, x(c.n) - left, h, 'right')).style('fill', col);
       svg.append('text').attr('x', x(c.n) + 6).attr('y', cy).attr('dy', '0.35em').text(BG.int(c.n));
       BG.hover(svg.append('rect').attr('class', 'bg-hit').attr('x', 0).attr('width', W).attr('y', cy - rowH / 2).attr('height', rowH).datum(c), tip,
-        (d) => [BG.country(d.code), [[col, ' reseñas', BG.int(d.n)], [null, ' puesto fuera de EE. UU. y R. Unido', String(all.indexOf(d) + 1)]]]);
+        (d) => [BG.country(d.code), [[col, tr(' reseñas', ' reviews'), BG.int(d.n)], [null, tr(' puesto fuera de EE. UU. y R. Unido', ' rank outside the US and UK'), String(all.indexOf(d) + 1)]]]);
     });
     svg.insert('line', ':first-child').attr('x1', left).attr('x2', left).attr('y1', top).attr('y2', H - 4).style('stroke', C.axis);
-    BG.table(part('c-countries', 'table'), ['País', 'Reseñas'], all.map((c) => [BG.country(c.code), BG.int(c.n)]));
+    BG.table(part('c-countries', 'table'), tr(['País', 'Reseñas'], ['Country', 'Reviews']), all.map((c) => [BG.country(c.code), BG.int(c.n)]));
   }
 
   // ---------------------------------------------------------------- 8. Spanish albums
@@ -311,7 +320,7 @@
     const el = part('c-spain', 'chart');
     el.replaceChildren(...S.spain.map((a) => BG.albumCard({
       artist: a.artist, album: a.album, score: a.score, url: a.url, img: a.img, bnm: a.bnm,
-      meta: [a.year ?? (a.before ? 'antes de ' + a.before.slice(0, 4) : ''), a.genre === 'Sin etiqueta' ? '' : a.genre].filter(Boolean).join(' · ')
+      meta: [a.year ?? (a.before ? tr('antes de ', 'before ') + a.before.slice(0, 4) : ''), a.genre === 'Sin etiqueta' ? '' : BG.genre(a.genre)].filter(Boolean).join(' · ')
     })));
   }
 
@@ -327,7 +336,7 @@
       'eras.era.mean': BG.n(e[ERA].mean), 'eras.recent.mean': BG.n(e[RECENT].mean),
       'eras.era.p25': BG.n(e[ERA].p25), 'eras.era.p75': BG.n(e[ERA].p75), 'eras.recent.p25': BG.n(e[RECENT].p25), 'eras.recent.p75': BG.n(e[RECENT].p75),
       spain_n: BG.int(S.spain.length), spain_artists: BG.int(S.spain_artists),
-      spain_top: top ? `${top.artist}, con ${top.album} (${BG.n(top.score)})` : '—',
+      spain_top: top ? tr(`${top.artist}, con ${top.album} (${BG.n(top.score)})`, `${top.artist}'s ${top.album} (${BG.n(top.score)})`) : '—',
       hisp_early: BG.n(avgLang(2000, 2009), 1), hisp_late: BG.n(avgLang(2017, 2025), 1),
       us_pct: BG.pct(100 * S.totals.us / withC, 0), gb_pct: BG.pct(100 * S.totals.gb / withC, 0),
       last_review_txt: BG.dateTxt(S.last_review), built_txt: BG.dateTxt(S.built)
@@ -340,7 +349,7 @@
     S = data; fillText(); draw(BG.tabs.current);
   }).catch((err) => {
     console.error(err);
-    document.querySelectorAll('[data-chart]').forEach((el) => { el.replaceChildren(BG.el('p', 'bg-note', 'No se han podido cargar los datos.')); });
+    document.querySelectorAll('[data-chart]').forEach((el) => { el.replaceChildren(BG.el('p', 'bg-note', tr('No se han podido cargar los datos.', 'The data could not be loaded.'))); });
   });
   document.addEventListener('DOMContentLoaded', () => BG.tabs.start());
   if (document.readyState !== 'loading') BG.tabs.start();

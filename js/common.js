@@ -1,27 +1,45 @@
-// Shared helpers: Spanish number formats, tabs, tooltips, legends, chart/table toggle.
+// Shared helpers: language, number formats, tabs, tooltips, legends, chart/table toggle.
+// The page comes in Spanish (/pitchfork/) and English (/pitchfork/en/); <html lang> picks the
+// language and <html data-root> says where the shared data/ folder is.
 window.BG = window.BG || {};
 BG.DATA_V = '2';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
+BG.lang = document.documentElement.lang === 'en' ? 'en' : 'es';
+BG.EN = BG.lang === 'en';
+BG.tr = (es, en) => (BG.EN ? en : es);
+BG.ROOT = document.documentElement.dataset.root || '';
 
-// ---------- numbers (es-ES: decimal comma; no thousands separator below 10 000, as the RAE recommends)
+// ---------- numbers. es-ES: decimal comma, no thousands separator below 10 000 (as the RAE
+// recommends), space before %. en: 1,824.5 and 12%.
 const esLoc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['', ' €'] });
 BG.n = (v, d = 1) => {
   if (v == null || Number.isNaN(v)) return '—';
+  if (BG.EN) return d3.format(`,.${d}f`)(v);
   const s = esLoc.format(`,.${d}f`)(v);
   return Math.abs(v) < 10000 ? s.replace(/\./g, '') : s;
 };
 BG.int = (v) => BG.n(v, 0);
+BG.PCT = BG.tr(' %', '%');
 BG.pct = (v, d) => {
   if (v == null) return '—';
   if (d == null) d = v !== 0 && Math.abs(v) < 1 ? 1 : Math.abs(v) < 10 ? 1 : 0;
   return BG.n(v, d);
 };
 BG.sgn = (v, d = 2) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + BG.n(Math.abs(v), d);
-BG.MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-BG.MON = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sept.', 'oct.', 'nov.', 'dic.'];
-BG.dateTxt = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.split('-').map(Number); return `${d} de ${BG.MONTHS[m - 1]} de ${y}`; };
+BG.MONTHS = BG.tr(['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+  ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
+BG.MON = BG.tr(['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sept.', 'oct.', 'nov.', 'dic.'],
+  ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+BG.dateTxt = (iso) => {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-').map(Number);
+  return BG.EN ? `${BG.MONTHS[m - 1]} ${d}, ${y}` : `${d} de ${BG.MONTHS[m - 1]} de ${y}`;
+};
 BG.monthTxt = (ym) => { const [y, m] = ym.split('-').map(Number); return `${BG.MON[m - 1]} ${y}`; };
-const regionNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['es'], { type: 'region' }) : null;
+const regionNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames([BG.lang], { type: 'region' }) : null;
 BG.country = (code) => { if (!code) return ''; try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; } };
+// Genre names come from the data in Spanish.
+const GENRE_EN = { 'Electrónica': 'Electronic', 'Sin etiqueta': 'Untagged' };
+BG.genre = (g) => (BG.EN && GENRE_EN[g]) || g;
 
 // ---------- DOM
 BG.el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -145,7 +163,7 @@ BG.onResize = (() => {
 BG.onScheme = (f) => window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', f);
 
 BG.getJSON = async (url) => {
-  const r = await fetch(url + '?v=' + BG.DATA_V);
+  const r = await fetch(BG.ROOT + url + '?v=' + BG.DATA_V);
   if (!r.ok) throw new Error(url + ': ' + r.status);
   return r.json();
 };
@@ -169,3 +187,9 @@ BG.albumCard = (a) => {
   li.append(link);
   return li;
 };
+
+// The link to the other language keeps the tab and the explorer's filters (#explorar?min=9).
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-lang-switch]'); if (!a) return;
+  a.href = a.getAttribute('href').split('#')[0] + location.hash;
+});

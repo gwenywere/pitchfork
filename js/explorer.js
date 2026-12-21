@@ -15,6 +15,7 @@
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const pfImg = (i) => { if (!i) return null; if (i.startsWith('http')) return i; const [id, asp, file] = i.split('|'); return `https://media.pitchfork.com/photos/${id}/${asp}/w_360,c_limit/${file}`; };
   const WB = 'https://web.archive.org/web/';
+  const tr = BG.tr;
 
   // ---------- data
   function prepare(data) {
@@ -38,7 +39,7 @@
     fillSelects();
   }
   const load = () => loading || (loading = BG.getJSON('data/reviews.json').then(prepare).catch((e) => {
-    console.error(e); count.textContent = 'No se han podido cargar las reseñas.'; loading = null; throw e;
+    console.error(e); count.textContent = tr('No se han podido cargar las reseñas.', 'The reviews could not be loaded.'); loading = null; throw e;
   }));
 
   // ---------- form
@@ -49,11 +50,12 @@
     F('max').replaceChildren(opt('10', '10'), ...[9.9, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((v) => opt(String(v), num(v))));
     F('desde').replaceChildren(opt('', '1996'), ...years.slice(1).map((y) => opt(String(y), String(y))));
     F('hasta').replaceChildren(opt('', String(years[years.length - 1])), ...years.slice(0, -1).reverse().map((y) => opt(String(y), String(y))));
-    F('genero').replaceChildren(opt('', 'Todos'), ...D.genres.map((g, i) => opt(String(i), g)));
+    F('genero').replaceChildren(opt('', tr('Todos', 'All')), ...D.genres.map((g, i) => opt(String(i), BG.genre(g))));
     const byC = d3.rollups(rows.filter((r) => r.country), (v) => v.length, (r) => r.country).sort((a, b) => b[1] - a[1]);
     HISP = new Set(D.hisp || []);
     const nH = rows.filter((r) => HISP.has(r.country)).length;
-    F('pais').replaceChildren(opt('', 'Todos'), opt('HISP', `Latinoamérica, habla hispana (${BG.int(nH)})`), ...byC.map(([c, n]) => opt(c, `${BG.country(c)} (${BG.int(n)})`)));
+    F('pais').replaceChildren(opt('', tr('Todos', 'All')), opt('HISP', tr(`Latinoamérica, habla hispana (${BG.int(nH)})`, `Spanish-speaking Latin America (${BG.int(nH)})`)),
+      ...byC.map(([c, n]) => opt(c, `${BG.country(c)} (${BG.int(n)})`)));
     const counts = d3.rollup(rows, (v) => v.length, (r) => r.reviewer);
     $('ex-critics').replaceChildren(...D.reviewers.filter((r) => counts.get(r) >= 3).map((r) => opt(r, '')));
     setForm(readHash());
@@ -108,7 +110,7 @@
       'nota-asc': (a, b) => a.score - b.score || (b.sortDate > a.sortDate ? 1 : -1),
       reciente: (a, b) => (b.sortDate > a.sortDate ? 1 : b.sortDate < a.sortDate ? -1 : b.score - a.score),
       antigua: (a, b) => (a.sortDate > b.sortDate ? 1 : a.sortDate < b.sortDate ? -1 : b.score - a.score),
-      artista: (a, b) => a.artist.localeCompare(b.artist, 'es', { sensitivity: 'base' }) || a.album.localeCompare(b.album, 'es')
+      artista: (a, b) => a.artist.localeCompare(b.artist, BG.lang, { sensitivity: 'base' }) || a.album.localeCompare(b.album, BG.lang)
     };
     if (s.top) {
       const n = +s.top, groups = d3.groups(out, (r) => yearOf(r) ?? 0);
@@ -120,34 +122,34 @@
     grid.replaceChildren();
     const mean = d3.mean(out, (r) => r.score);
     count.replaceChildren();
-    if (!out.length) { count.textContent = 'Ningún disco con estos filtros.'; grid.append(BG.el('li', 'bg-empty', 'Prueba a quitar algún filtro.')); more.hidden = true; return; }
-    count.append(BG.el('b', null, BG.int(out.length)), out.length === 1 ? ' disco' : ' discos', ' · nota media ', BG.el('b', null, BG.n(mean, 2)));
+    if (!out.length) { count.textContent = tr('Ningún disco con estos filtros.', 'No albums match these filters.'); grid.append(BG.el('li', 'bg-empty', tr('Prueba a quitar algún filtro.', 'Try removing a filter.'))); more.hidden = true; return; }
+    count.append(BG.el('b', null, BG.int(out.length)), out.length === 1 ? tr(' disco', ' album') : tr(' discos', ' albums'), tr(' · nota media ', ' · average score '), BG.el('b', null, BG.n(mean, 2)));
     status.textContent = '';
     page();
   }
   const dateTxt = (r) => {
     if (!r.archive) return r.d ? r.d.slice(0, 4) : '';
     if (!r.d) return r.y ? '≈ ' + r.y : '';
-    if (r.d[0] === '~') return 'hacia ' + BG.monthTxt(r.d.slice(1));
-    return r.y ? '≈ ' + r.y : 'antes de ' + BG.monthTxt(r.d.slice(1));
+    if (r.d[0] === '~') return tr('hacia ', 'around ') + BG.monthTxt(r.d.slice(1));
+    return r.y ? '≈ ' + r.y : tr('antes de ', 'before ') + BG.monthTxt(r.d.slice(1));
   };
   function page() {
     const next = result.slice(shown, shown + PAGE);
     let prev = shown ? result[shown - 1].group : undefined;
     for (const r of next) {
       if (r.group !== undefined && r.group !== prev) {
-        grid.append(BG.el('li', 'bg-year-h', r.group ? String(r.group) : '1996–2000 · sin año exacto'));
+        grid.append(BG.el('li', 'bg-year-h', r.group ? String(r.group) : tr('1996–2000 · sin año exacto', '1996–2000 · exact year unknown')));
         prev = r.group;
       }
       grid.append(BG.albumCard({
         artist: r.artist, album: r.album, score: r.score, url: r.url, img: r.img,
-        tag: r.archive ? 'Archivo' : r.bnm ? 'BNM' : r.bnr ? 'BNR' : null,
-        meta: [dateTxt(r), D.genres[r.genre] === 'Sin etiqueta' ? '' : D.genres[r.genre], r.reviewer].filter(Boolean).join(' · ')
+        tag: r.archive ? tr('Archivo', 'Archive') : r.bnm ? 'BNM' : r.bnr ? 'BNR' : null,
+        meta: [dateTxt(r), D.genres[r.genre] === 'Sin etiqueta' ? '' : BG.genre(D.genres[r.genre]), r.reviewer].filter(Boolean).join(' · ')
       }));
     }
     shown += next.length;
     more.hidden = shown >= result.length;
-    more.textContent = `Ver más (${BG.int(result.length - shown)} más)`;
+    more.textContent = tr(`Ver más (${BG.int(result.length - shown)} más)`, `Show more (${BG.int(result.length - shown)} left)`);
   }
 
   // ---------- copy / CSV
@@ -156,7 +158,8 @@
     const text = result.map((r) => `${r.artist} - ${r.album}`).join('\n');
     try { await navigator.clipboard.writeText(text); }
     catch (e) { const t = BG.el('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
-    status.textContent = `Copiados ${BG.int(result.length)} discos, uno por línea («Artista - Disco»). Pégalos en Soundiiz o TuneMyMusic para crear la lista.`;
+    status.textContent = tr(`Copiados ${BG.int(result.length)} discos, uno por línea («Artista - Disco»). Pégalos en Soundiiz o TuneMyMusic para crear la lista.`,
+      `Copied ${BG.int(result.length)} albums, one per line (“Artist - Album”). Paste them into Soundiiz or TuneMyMusic to make a playlist.`);
   }
   // The CSV is a Spotify playlist in Exportify's layout (Track URI, Track Name,
   // Album Name, Artist Name(s), Popularity…), which Soundiiz, TuneMyMusic and
@@ -167,12 +170,12 @@
     if (!result.length) return;
     const btn = $('ex-csv');
     btn.disabled = true;
-    status.textContent = 'Preparando la lista de Spotify…';
+    status.textContent = tr('Preparando la lista de Spotify…', 'Preparing the Spotify playlist…');
     let sp;
     try { sp = await loadSpotify(); }
-    catch (e) { status.textContent = 'No se han podido cargar las canciones de Spotify.'; btn.disabled = false; return; }
+    catch (e) { status.textContent = tr('No se han podido cargar las canciones de Spotify.', 'The Spotify songs could not be loaded.'); btn.disabled = false; return; }
     btn.disabled = false;
-    if (sp.rows.length !== D.rows.length) { status.textContent = 'Las canciones de Spotify no corresponden a estas reseñas: recarga la página.'; return; }
+    if (sp.rows.length !== D.rows.length) { status.textContent = tr('Las canciones de Spotify no corresponden a estas reseñas: recarga la página.', "The Spotify songs don't match these reviews: reload the page."); return; }
     const c = Object.fromEntries(sp.cols.map((k, i) => [k, i]));
     const q = (v) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const head = ['Track URI', 'Track Name', 'Album Name', 'Artist Name(s)', 'Popularity',
@@ -188,30 +191,36 @@
       lines.push([`spotify:track:${s[c.track_id]}`, s[c.track], s[c.album], s[c.artist], s[c.popularity],
         r.artist, r.album, r.score, r.archive ? dateTxt(r) : r.d, r.bnm ? 'yes' : '', s[c.exact] ? 'exact' : 'same artist', r.url].map(q).join(','));
     }
-    if (!lines.length) { status.textContent = 'Ninguno de estos discos está en Spotify (o aún no se ha buscado).'; return; }
+    if (!lines.length) { status.textContent = tr('Ninguno de estos discos está en Spotify (o aún no se ha buscado).', "None of these albums is on Spotify (or it hasn't been looked up yet)."); return; }
     const blob = new Blob([head.join(',') + '\n' + lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
     const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchfork-spotify.csv'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     const n = BG.int(lines.length);
-    status.textContent = `Descargada una lista de Spotify con ${n} ${lines.length === 1 ? 'canción' : 'canciones'}, la más escuchada de cada disco.`
-      + (fuzzy ? ` En ${BG.int(fuzzy)} Spotify no tiene ese disco exacto y la canción es de otro del mismo artista.` : '')
-      + (missing ? ` ${BG.int(missing)} ${missing === 1 ? 'disco no está' : 'discos no están'} en Spotify y no van en la lista.` : '')
-      + ' Impórtala en Spotify con Soundiiz o TuneMyMusic.';
+    const one = lines.length === 1;
+    status.textContent = BG.EN
+      ? `Downloaded a Spotify playlist with ${n} ${one ? 'song' : 'songs'}, the most played from each album.`
+        + (fuzzy ? ` For ${BG.int(fuzzy)}, Spotify doesn't have that exact album and the song comes from another by the same artist.` : '')
+        + (missing ? ` ${BG.int(missing)} ${missing === 1 ? "album isn't" : "albums aren't"} on Spotify and ${missing === 1 ? 'is' : 'are'} left out.` : '')
+        + ' Import it into Spotify with Soundiiz or TuneMyMusic.'
+      : `Descargada una lista de Spotify con ${n} ${one ? 'canción' : 'canciones'}, la más escuchada de cada disco.`
+        + (fuzzy ? ` En ${BG.int(fuzzy)} Spotify no tiene ese disco exacto y la canción es de otro del mismo artista.` : '')
+        + (missing ? ` ${BG.int(missing)} ${missing === 1 ? 'disco no está' : 'discos no están'} en Spotify y no van en la lista.` : '')
+        + ' Impórtala en Spotify con Soundiiz o TuneMyMusic.';
   }
 
   // ---------- presets
   const PRESETS = () => {
     const last = years[years.length - 1];
     return [
-      ['Los 9 o más de 1996–99', { min: '9', hasta: '1999' }],
-      ['Todos los 10', { min: '10', nuevos: false }],
-      ['El mejor disco nuevo de cada año', { top: '1', nuevos: true }],
-      [`Best New Music de ${last}`, { bnm: true, desde: String(last) }],
-      ['Lo mejor de Latinoamérica', { pais: 'HISP', min: '8' }],
-      ['Artistas de España', { pais: 'ES', nuevos: false }],
-      ['Los más odiados', { max: '2', orden: 'nota-asc' }],
-      ['Ryan Schreiber, el fundador', { critico: 'Ryan Schreiber' }],
-      ['Rap con 8,5 o más', { genero: String(D.genres.indexOf('Rap')), min: '8.5' }]
+      [tr('Los 9 o más de 1996–99', '9 or higher, 1996–99'), { min: '9', hasta: '1999' }],
+      [tr('Todos los 10', 'Every 10'), { min: '10', nuevos: false }],
+      [tr('El mejor disco nuevo de cada año', 'The best new album of each year'), { top: '1', nuevos: true }],
+      [tr(`Best New Music de ${last}`, `Best New Music ${last}`), { bnm: true, desde: String(last) }],
+      [tr('Lo mejor de Latinoamérica', 'The best of Latin America'), { pais: 'HISP', min: '8' }],
+      [tr('Artistas de España', 'Artists from Spain'), { pais: 'ES', nuevos: false }],
+      [tr('Los más odiados', 'The most hated'), { max: '2', orden: 'nota-asc' }],
+      [tr('Ryan Schreiber, el fundador', 'Ryan Schreiber, the founder'), { critico: 'Ryan Schreiber' }],
+      [tr('Rap con 8,5 o más', 'Rap rated 8.5 or higher'), { genero: String(D.genres.indexOf('Rap')), min: '8.5' }]
     ];
   };
   function presets() {
