@@ -164,6 +164,28 @@
   // The CSV is a Spotify playlist in Exportify's layout (Track URI, Track Name,
   // Album Name, Artist Name(s), Popularity…), which Soundiiz, TuneMyMusic and
   // other importers read. One song per album: its most popular on Spotify.
+  // The file is named after the filters, so lists don't overwrite each other and the name
+  // says what's inside: pitchfork-score-9-10_1996-1999_rap_bnm.csv. Soundiiz and TuneMyMusic
+  // offer it as the playlist's name.
+  const slug = (v) => norm(v).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  function fileName(f) {
+    const parts = [];
+    if (f.min !== DEFAULTS.min || f.max !== DEFAULTS.max) parts.push(`${tr('nota', 'score')}-${f.min === f.max ? f.min : `${f.min}-${f.max}`}`);
+    if (f.desde || f.hasta) {
+      const from = f.desde || years[0], to = f.hasta || years[years.length - 1];
+      parts.push(String(from) === String(to) ? String(from) : `${from}-${to}`);
+    }
+    if (f.genero !== '') parts.push(slug(BG.genre(D.genres[+f.genero])));
+    if (f.pais) parts.push(f.pais === 'HISP' ? tr('latinoamerica', 'latin-america') : slug(BG.country(f.pais)));
+    if (f.critico) parts.push(slug(f.critico));
+    if (f.q) parts.push(slug(f.q));
+    if (f.top) parts.push(f.top === '1' ? tr('mejor-de-cada-ano', 'best-of-each-year') : tr(`top${f.top}-por-ano`, `top${f.top}-per-year`));
+    if (f.bnm) parts.push('bnm');
+    if (!f.nuevos) parts.push(tr('con-reediciones', 'with-reissues'));
+    if (!f.archivo) parts.push(tr('sin-archivo', 'no-archive'));
+    const name = parts.filter(Boolean).join('_') || tr('todo', 'all');
+    return `pitchfork-${name}`.slice(0, 120).replace(/[-_]+$/, '') + '.csv';
+  }
   let SP = null;
   const loadSpotify = () => SP || (SP = BG.getJSON('data/spotify.json').catch((e) => { SP = null; throw e; }));
   async function csv() {
@@ -193,16 +215,17 @@
     }
     if (!lines.length) { status.textContent = tr('Ninguno de estos discos está en Spotify (o aún no se ha buscado).', "None of these albums is on Spotify (or it hasn't been looked up yet)."); return; }
     const blob = new Blob([head.join(',') + '\n' + lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
-    const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchfork-spotify.csv'; a.click();
+    const file = fileName(getForm());
+    const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     const n = BG.int(lines.length);
     const one = lines.length === 1;
     status.textContent = BG.EN
-      ? `Downloaded a Spotify playlist with ${n} ${one ? 'song' : 'songs'}, the most played from each album.`
+      ? `Downloaded ${file}: a Spotify playlist with ${n} ${one ? 'song' : 'songs'}, the most played from each album.`
         + (fuzzy ? ` For ${BG.int(fuzzy)}, Spotify doesn't have that exact album and the song comes from another by the same artist.` : '')
         + (missing ? ` ${BG.int(missing)} ${missing === 1 ? "album isn't" : "albums aren't"} on Spotify and ${missing === 1 ? 'is' : 'are'} left out.` : '')
         + ' Import it into Spotify with Soundiiz or TuneMyMusic.'
-      : `Descargada una lista de Spotify con ${n} ${one ? 'canción' : 'canciones'}, la más escuchada de cada disco.`
+      : `Descargado ${file}: una lista de Spotify con ${n} ${one ? 'canción' : 'canciones'}, la más escuchada de cada disco.`
         + (fuzzy ? ` En ${BG.int(fuzzy)} Spotify no tiene ese disco exacto y la canción es de otro del mismo artista.` : '')
         + (missing ? ` ${BG.int(missing)} ${missing === 1 ? 'disco no está' : 'discos no están'} en Spotify y no van en la lista.` : '')
         + ' Impórtala en Spotify con Soundiiz o TuneMyMusic.';

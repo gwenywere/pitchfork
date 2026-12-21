@@ -8,7 +8,9 @@ https://gwenywere.github.io/pitchfork/en/ (inglés).
 - **Pitchfork y España**: artistas de España y Latinoamérica, y todos los discos de artistas españoles.
 - **Buscar discos**: filtros por nota, año, género, país y crítico; los filtros quedan en el
   enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga como
-  lista de Spotify (CSV con las columnas de Exportify, una canción por disco).
+  lista de Spotify (CSV con las columnas de Exportify, una canción por disco). El archivo
+  se llama según los filtros (`pitchfork-nota-9-10_1996-1999_rap_bnm.csv`), y Soundiiz,
+  TuneMyMusic y `fork_playlist.py --push` usan ese nombre para la playlist.
 
 ## Dos idiomas
 
