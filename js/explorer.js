@@ -1,0 +1,216 @@
+// Explorer: filter every review, show covers, copy the list or download it as CSV.
+// The filters live in the address (#explorar?min=9&genero=Rap), so a list can be shared.
+
+(() => {
+  const PAGE = 60;
+  const form = document.getElementById('ex-form');
+  const $ = (id) => document.getElementById(id);
+  const grid = $('ex-grid'), count = $('ex-count'), status = $('ex-status'), more = $('ex-more');
+  const F = (name) => form.elements[name] || document.querySelector(`[name="${name}"][form="ex-form"]`);
+  const DEFAULTS = { q: '', min: '0', max: '10', desde: '', hasta: '', genero: '', pais: '', critico: '', top: '', bnm: false, nuevos: true, archivo: true, orden: 'nota' };
+  const BOOL = ['bnm', 'nuevos', 'archivo'];
+  let HISP = new Set();
+  let D = null, rows = [], shown = 0, result = [], loading = null, years = [];
+
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const pfImg = (i) => { if (!i) return null; if (i.startsWith('http')) return i; const [id, asp, file] = i.split('|'); return `https://media.pitchfork.com/photos/${id}/${asp}/w_360,c_limit/${file}`; };
+  const WB = 'https://web.archive.org/web/';
+
+  // ---------- data
+  function prepare(data) {
+    D = data;
+    const c = Object.fromEntries(data.cols.map((k, i) => [k, i])), fl = data.flags;
+    rows = data.rows.map((r) => {
+      const f = r[c.flags], archive = !!(f & fl.archive), d = r[c.date];
+      const before = archive && d ? +d.slice(1, 5) : null;     // archived pages: published by this year
+      const sortDate = !archive ? d : d && d[0] === '~' ? d.slice(1) + '-15' : r[c.year] ? r[c.year] + '-06-30' : d ? d.slice(1) + '-00' : '1996-00-00';
+      return {
+        artist: r[c.artist], album: r[c.album], score: r[c.score], d, y: r[c.year], before, sortDate,
+        genre: r[c.genre], reviewer: r[c.reviewer] == null ? '' : data.reviewers[r[c.reviewer]], country: r[c.country] || '',
+        bnm: !!(f & fl.bnm), bnr: !!(f & fl.bnr), isNew: !!(f & fl.new), archive, spa: !!(f & fl.spa),
+        url: r[c.url] ? (archive ? WB + r[c.url] : r[c.url].startsWith('http') ? r[c.url] : `https://pitchfork.com/reviews/albums/${r[c.url]}/`) : null,
+        img: r[c.img] ? (archive ? WB + r[c.img] : pfImg(r[c.img])) : null,
+        key: norm(r[c.artist] + ' ' + r[c.album])
+      };
+    });
+    const ys = rows.filter((r) => r.y).map((r) => r.y);
+    years = d3.range(1996, d3.max(ys) + 1);
+    fillSelects();
+  }
+  const load = () => loading || (loading = BG.getJSON('data/reviews.json').then(prepare).catch((e) => {
+    console.error(e); count.textContent = 'No se han podido cargar las reseñas.'; loading = null; throw e;
+  }));
+
+  // ---------- form
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+  function fillSelects() {
+    const num = (v) => BG.n(v, v % 1 ? 1 : 0);
+    F('min').replaceChildren(opt('0', '0'), ...[2, 4, 5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((v) => opt(String(v), num(v))));
+    F('max').replaceChildren(opt('10', '10'), ...[9.9, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((v) => opt(String(v), num(v))));
+    F('desde').replaceChildren(opt('', '1996'), ...years.slice(1).map((y) => opt(String(y), String(y))));
+    F('hasta').replaceChildren(opt('', String(years[years.length - 1])), ...years.slice(0, -1).reverse().map((y) => opt(String(y), String(y))));
+    F('genero').replaceChildren(opt('', 'Todos'), ...D.genres.map((g, i) => opt(String(i), g)));
+    const byC = d3.rollups(rows.filter((r) => r.country), (v) => v.length, (r) => r.country).sort((a, b) => b[1] - a[1]);
+    HISP = new Set(D.hisp || []);
+    const nH = rows.filter((r) => HISP.has(r.country)).length;
+    F('pais').replaceChildren(opt('', 'Todos'), opt('HISP', `Latinoamérica, habla hispana (${BG.int(nH)})`), ...byC.map(([c, n]) => opt(c, `${BG.country(c)} (${BG.int(n)})`)));
+    const counts = d3.rollup(rows, (v) => v.length, (r) => r.reviewer);
+    $('ex-critics').replaceChildren(...D.reviewers.filter((r) => counts.get(r) >= 3).map((r) => opt(r, '')));
+    setForm(readHash());
+  }
+  function getForm() {
+    const s = {};
+    for (const k of Object.keys(DEFAULTS)) { const el = F(k); s[k] = BOOL.includes(k) ? el.checked : el.value.trim(); }
+    return s;
+  }
+  function setForm(s) {
+    for (const [k, v] of Object.entries({ ...DEFAULTS, ...s })) {
+      const el = F(k); if (!el) continue;
+      if (BOOL.includes(k)) el.checked = !!v;
+      else { el.value = v; if (el.tagName === 'SELECT' && el.value !== String(v)) el.value = DEFAULTS[k]; }
+    }
+  }
+  function readHash() {
+    const h = location.hash, i = h.indexOf('?'), s = {};
+    if (i < 0) return s;
+    new URLSearchParams(h.slice(i + 1)).forEach((v, k) => { if (k in DEFAULTS) s[k] = BOOL.includes(k) ? v === '1' : v; });
+    return s;
+  }
+  function writeHash(s) {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(s)) if (v !== DEFAULTS[k]) p.set(k, BOOL.includes(k) ? (v ? '1' : '0') : v);
+    const qs = p.toString();
+    history.replaceState(null, '', '#explorar' + (qs ? '?' + qs : ''));
+  }
+
+  // ---------- filter, sort, top N per year
+  const yearOf = (r) => r.y ?? null;
+  function run() {
+    if (!D) return;
+    const s = getForm(); writeHash(s);
+    const words = norm(s.q).split(/\s+/).filter(Boolean);
+    const min = +s.min, max = +s.max, from = s.desde ? +s.desde : 1996, to = s.hasta ? +s.hasta : years[years.length - 1];
+    const g = s.genero === '' ? null : +s.genero, crit = norm(s.critico);
+    let out = rows.filter((r) => {
+      if (r.score < min || r.score > max) return false;
+      if (r.y != null ? (r.y < from || r.y > to) : !(r.archive && from <= r.before && to >= 1996)) return false;
+      if (g != null && r.genre !== g) return false;
+      if (s.pais && (s.pais === 'HISP' ? !HISP.has(r.country) : r.country !== s.pais)) return false;
+      if (s.bnm && !r.bnm) return false;
+      if (s.nuevos && !r.isNew) return false;
+      if (!s.archivo && r.archive) return false;
+      if (crit && !norm(r.reviewer).includes(crit)) return false;
+      for (const w of words) if (!r.key.includes(w)) return false;
+      return true;
+    });
+    const by = {
+      nota: (a, b) => b.score - a.score || (b.sortDate > a.sortDate ? 1 : -1),
+      'nota-asc': (a, b) => a.score - b.score || (b.sortDate > a.sortDate ? 1 : -1),
+      reciente: (a, b) => (b.sortDate > a.sortDate ? 1 : b.sortDate < a.sortDate ? -1 : b.score - a.score),
+      antigua: (a, b) => (a.sortDate > b.sortDate ? 1 : a.sortDate < b.sortDate ? -1 : b.score - a.score),
+      artista: (a, b) => a.artist.localeCompare(b.artist, 'es', { sensitivity: 'base' }) || a.album.localeCompare(b.album, 'es')
+    };
+    if (s.top) {
+      const n = +s.top, groups = d3.groups(out, (r) => yearOf(r) ?? 0);
+      const desc = s.orden === 'reciente';
+      groups.sort((a, b) => desc ? b[0] - a[0] : a[0] - b[0]);
+      out = groups.flatMap(([y, list]) => list.sort(by.nota).slice(0, n).map((r) => ({ ...r, group: y })));
+    } else out.sort(by[s.orden] || by.nota);
+    result = out; shown = 0;
+    grid.replaceChildren();
+    const mean = d3.mean(out, (r) => r.score);
+    count.replaceChildren();
+    if (!out.length) { count.textContent = 'Ningún disco con estos filtros.'; grid.append(BG.el('li', 'bg-empty', 'Prueba a quitar algún filtro.')); more.hidden = true; return; }
+    count.append(BG.el('b', null, BG.int(out.length)), out.length === 1 ? ' disco' : ' discos', ' · nota media ', BG.el('b', null, BG.n(mean, 2)));
+    status.textContent = '';
+    page();
+  }
+  const dateTxt = (r) => {
+    if (!r.archive) return r.d ? r.d.slice(0, 4) : '';
+    if (!r.d) return r.y ? '≈ ' + r.y : '';
+    if (r.d[0] === '~') return 'hacia ' + BG.monthTxt(r.d.slice(1));
+    return r.y ? '≈ ' + r.y : 'antes de ' + BG.monthTxt(r.d.slice(1));
+  };
+  function page() {
+    const next = result.slice(shown, shown + PAGE);
+    let prev = shown ? result[shown - 1].group : undefined;
+    for (const r of next) {
+      if (r.group !== undefined && r.group !== prev) {
+        grid.append(BG.el('li', 'bg-year-h', r.group ? String(r.group) : '1996–2000 · sin año exacto'));
+        prev = r.group;
+      }
+      grid.append(BG.albumCard({
+        artist: r.artist, album: r.album, score: r.score, url: r.url, img: r.img,
+        tag: r.archive ? 'Archivo' : r.bnm ? 'BNM' : r.bnr ? 'BNR' : null,
+        meta: [dateTxt(r), D.genres[r.genre] === 'Sin etiqueta' ? '' : D.genres[r.genre], r.reviewer].filter(Boolean).join(' · ')
+      }));
+    }
+    shown += next.length;
+    more.hidden = shown >= result.length;
+    more.textContent = `Ver más (${BG.int(result.length - shown)} más)`;
+  }
+
+  // ---------- copy / CSV
+  async function copy() {
+    if (!result.length) return;
+    const text = result.map((r) => `${r.artist} - ${r.album}`).join('\n');
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const t = BG.el('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
+    status.textContent = `Copiados ${BG.int(result.length)} discos, uno por línea («Artista - Disco»). Pégalos en Soundiiz o TuneMyMusic para crear la lista.`;
+  }
+  function csv() {
+    if (!result.length) return;
+    const q = (v) => { const s = v == null ? '' : String(v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = ['artista', 'disco', 'nota', 'fecha', 'año', 'genero', 'critico', 'pais', 'best_new_music', 'recuperada_del_archivo', 'enlace'];
+    const lines = result.map((r) => [r.artist, r.album, r.score, r.archive ? dateTxt(r) : r.d, r.y ?? '', D.genres[r.genre], r.reviewer, r.country,
+      r.bnm ? 'sí' : '', r.archive ? 'sí' : '', r.url].map(q).join(','));
+    const blob = new Blob(['﻿' + head.join(',') + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = BG.el('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchfork-lista.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ---------- presets
+  const PRESETS = () => {
+    const last = years[years.length - 1];
+    return [
+      ['Los 9 o más de 1996–99', { min: '9', hasta: '1999' }],
+      ['Todos los 10', { min: '10', nuevos: false }],
+      ['El mejor disco nuevo de cada año', { top: '1', nuevos: true }],
+      [`Best New Music de ${last}`, { bnm: true, desde: String(last) }],
+      ['Lo mejor de Latinoamérica', { pais: 'HISP', min: '8' }],
+      ['Artistas de España', { pais: 'ES', nuevos: false }],
+      ['Los más odiados', { max: '2', orden: 'nota-asc' }],
+      ['Ryan Schreiber, el fundador', { critico: 'Ryan Schreiber' }],
+      ['Rap con 8,5 o más', { genero: String(D.genres.indexOf('Rap')), min: '8.5' }]
+    ];
+  };
+  function presets() {
+    const box = $('ex-presets');
+    for (const [label, s] of PRESETS()) {
+      const b = BG.el('button', 'bg-chip', label); b.type = 'button';
+      b.addEventListener('click', () => { setForm(s); run(); grid.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      box.append(b);
+    }
+  }
+
+  // ---------- events
+  let t;
+  form.addEventListener('input', (e) => { if (e.target.name === 'q' || e.target.name === 'critico') { clearTimeout(t); t = setTimeout(run, 180); } });
+  form.addEventListener('change', run);
+  document.querySelectorAll('[form="ex-form"]').forEach((el) => el.addEventListener('change', run));
+  more.addEventListener('click', page);
+  $('ex-copy').addEventListener('click', copy);
+  $('ex-csv').addEventListener('click', csv);
+  $('ex-reset').addEventListener('click', () => { setForm({}); run(); });
+
+  let started = false;
+  BG.tabs.on((tab) => {
+    if (tab !== 'explorar') return;
+    if (started) { writeHash(getForm()); return; }
+    started = true;
+    load().then(() => { presets(); run(); });
+  });
+  // Fetch the reviews in the background once the page is idle, so the explorer opens fast.
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500));
+  window.addEventListener('load', () => idle(() => load().catch(() => {})));
+})();

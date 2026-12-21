@@ -1,0 +1,28 @@
+{
+  "_comment": "Artists counted as 'from Spain' in the Spain section. The dataset's country field (MusicBrainz) has errors, so start from country == ES and correct by hand. 'include' adds artists whatever their country field says; 'exclude' removes them; 'unverified' are also left out until checked.",
+  "include": {
+    "Migala": "Madrid; the dataset says US",
+    "Gallygows": "Spanish pop band, album produced by Jon Auer",
+    "Downliners Sekt": "Barcelona duo (Fabrizio Rizzin, Pere Solé)",
+    "Música Esporádica": "Spanish ambient project of Sáiz and members of Nubes",
+    "Warmth": "Agustín Mena, Valencia",
+    "Mioclono": "John Talabot and Velmondo, Barcelona"
+  },
+  "exclude": {
+    "The Zombies": "English",
+    "DJ Seinfeld": "Swedish",
+    "Susanna": "Norwegian (Susanna Wallumrød)",
+    "Howe Gelb & a Band of Gypsies": "American, recorded with Spanish musicians",
+    "Zora Jones": "Austrian, based in Barcelona",
+    "Sinjin Hawke / Zora Jones": "Canadian and Austrian, based in Barcelona",
+    "Challenger": "American punk trio",
+    "The Strugglers": "American, on the Spanish label Acuarela",
+    "Verraco": "Colombian (Medellín)",
+    "Various Artists": "compilation"
+  },
+  "unverified": {
+    "President": "Take Music (2007): origin not found",
+    "AMORE": "Top Hits, Ballads, etc... (2025): origin not found",
+    "Mondo Lava": "Utero Dei (2025): origin not found"
+  }
+}

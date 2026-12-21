@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Se ha ablandado Pitchfork? · 30 años de notas</title>
+<meta name="description" content="Treinta años de notas de Pitchfork, de 1996 a 2026, con las reseñas de los primeros años recuperadas del Internet Archive. Y un buscador para hacer tus propias listas de discos.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="¿Se ha ablandado Pitchfork?">
+<meta property="og:description" content="Treinta años de notas de Pitchfork y un buscador para hacer tus propias listas de discos.">
+<meta property="og:url" content="https://gwenywere.github.io/pitchfork/">
+<meta property="og:image" content="https://gwenywere.github.io/pitchfork/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23191B1C'/%3E%3Ctext x='16' y='22' font-family='Arial,sans-serif' font-size='15' font-weight='700' fill='%23EDEFF0' text-anchor='middle'%3E9.9%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/spacegrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<main>
+<div class="bg-wrap">
+
+<a class="bg-back" href="https://gwenywere.github.io/">← Todos los proyectos</a>
+
+<nav class="bg-tabs" role="tablist" aria-label="Secciones">
+  <button type="button" class="bg-tab" role="tab" id="tab-historia" data-tab="historia" aria-controls="panel-historia" aria-selected="true">¿Se ha ablandado?</button>
+  <button type="button" class="bg-tab" role="tab" id="tab-espana" data-tab="espana" aria-controls="panel-espana" aria-selected="false" tabindex="-1">Pitchfork y España</button>
+  <button type="button" class="bg-tab" role="tab" id="tab-explorar" data-tab="explorar" aria-controls="panel-explorar" aria-selected="false" tabindex="-1">Buscar discos</button>
+</nav>
+
+<!-- ============================================================ HISTORIA -->
+<div class="bg-panel" id="panel-historia" role="tabpanel" aria-labelledby="tab-historia">
+<header>
+  <p class="bg-eyebrow">Pitchfork · 1996–2026 · <span data-k="totals.reviews">—</span> reseñas</p>
+  <h1 class="bg-title">¿Se ha ablandado Pitchfork?</h1>
+  <p class="bg-lede">Un poco. La nota media de los discos nuevos ha pasado de <b data-k="eras.era.mean">—</b> a finales de los noventa a <b data-k="eras.recent.mean">—</b> en los años 2020. Pero el cambio grande es otro: <b>han desaparecido los extremos</b>. Entre 1996 y 1999, el <b data-k="eras.era.ge9" data-u=" %">—</b> de los discos sacaba un 9 o más y el <b data-k="eras.era.lt5" data-u=" %">—</b> no llegaba al 5. Desde 2020 son el <b data-k="eras.recent.ge9" data-u=" %">—</b> y el <b data-k="eras.recent.lt5" data-u=" %">—</b>.</p>
+  <p class="bg-note">Solo discos nuevos: sin reediciones ni las reseñas de clásicos que Pitchfork publica los domingos. Las reseñas de 1996 a 1999 no están en la web actual de Pitchfork: se han recuperado de las copias que guardó el Internet Archive (más abajo, <a href="#metodo">cómo se ha hecho</a>).</p>
+</header>
+
+<section class="bg-kpis" aria-label="Antes y ahora">
+  <div class="bg-card">
+    <p class="bg-kpi-label">Nota media</p>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">1996–99</span><span class="bg-kpi-num" data-k="eras.era.mean">—</span></div>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">2020–26</span><span class="bg-kpi-num" data-k="eras.recent.mean">—</span></div>
+    <p class="bg-gap">La mitad de las notas, entre <b data-k="eras.era.p25">—</b> y <b data-k="eras.era.p75">—</b> antes; entre <b data-k="eras.recent.p25">—</b> y <b data-k="eras.recent.p75">—</b> ahora</p>
+  </div>
+  <div class="bg-card">
+    <p class="bg-kpi-label">Discos con un 9 o más</p>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">1996–99</span><span class="bg-kpi-num" data-k="eras.era.ge9">—</span><span class="bg-unit">%</span></div>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">2020–26</span><span class="bg-kpi-num" data-k="eras.recent.ge9">—</span><span class="bg-unit">%</span></div>
+    <p class="bg-gap"><b data-k="eras.era.n_ge9">—</b> discos en cuatro años; <b data-k="eras.recent.n_ge9">—</b> en siete</p>
+  </div>
+  <div class="bg-card">
+    <p class="bg-kpi-label">Suspensos (menos de 5)</p>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">1996–99</span><span class="bg-kpi-num" data-k="eras.era.lt5">—</span><span class="bg-unit">%</span></div>
+    <div class="bg-kpi-row"><span class="bg-kpi-who">2020–26</span><span class="bg-kpi-num" data-k="eras.recent.lt5">—</span><span class="bg-unit">%</span></div>
+    <p class="bg-gap"><b data-k="eras.era.n_lt5">—</b> discos en cuatro años; <b data-k="eras.recent.n_lt5">—</b> en siete</p>
+  </div>
+</section>
+
+<section class="bg-card" id="c-hist">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Del todo o nada a la nota segura</h2>
+    <p class="bg-p">Cómo se reparten las notas de los discos nuevos en tres épocas. A finales de los noventa había notas de todo tipo; ahora casi todas caen entre el 6,5 y el 8.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-legend" data-legend="hist"></div>
+  <div class="bg-multiples bg-multiples-3" data-chart="hist" style="margin-top:12px"></div>
+  <div class="bg-table-wrap" data-table="hist" hidden></div>
+</section>
+
+<section class="bg-card" id="c-band">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">La nota típica sube y el abanico se cierra</h2>
+    <p class="bg-p">La línea es la nota mediana de cada año: la mitad de los discos sacó más y la otra mitad, menos. Las franjas recogen la mitad central y ocho de cada diez discos. Cuanto más estrecha la franja, más se parecen las notas entre sí.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-legend" data-legend="band"></div>
+  <div class="bg-chart" data-chart="band" style="margin-top:12px"></div>
+  <div class="bg-table-wrap" data-table="band" hidden></div>
+  <p class="bg-note">1996–99 es un solo bloque: de las reseñas recuperadas solo se sabe que se publicaron antes de que el Archive guardara la página, así que no se pueden repartir por años.</p>
+</section>
+
+<section class="bg-card" id="c-ext">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Los nueves y los suspensos, cada vez más raros</h2>
+    <p class="bg-p">Porcentaje de discos nuevos con un 9 o más (hacia arriba) y con menos de un 5 (hacia abajo), cada año.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-legend" data-legend="ext"></div>
+  <div class="bg-chart" data-chart="ext" style="margin-top:12px"></div>
+  <div class="bg-table-wrap" data-table="ext" hidden></div>
+</section>
+
+<section class="bg-card" id="c-critics">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Los críticos más generosos y los más duros</h2>
+    <p class="bg-p">Cuánto se aparta cada crítico, de media, de la nota media de los discos nuevos de los mismos años. Así no sale más duro quien escribía en los 2000, cuando todos lo eran. Críticos con al menos <span data-k="min_critic">—</span> reseñas de discos nuevos; en la tabla están los <span data-k="totals.critics">—</span>.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-legend" data-legend="critics"></div>
+  <div class="bg-chart" data-chart="critics" style="margin-top:12px"></div>
+  <div class="bg-table-wrap" data-table="critics" hidden></div>
+</section>
+
+<section class="bg-card" id="c-genres">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Menos rock, más rap y pop</h2>
+    <p class="bg-p">Qué parte de los discos nuevos reseñados cada año es de cada género. Todos los paneles tienen la misma escala.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-multiples" data-chart="genres"></div>
+  <div class="bg-table-wrap" data-table="genres" hidden></div>
+  <p class="bg-note">El género es el que da Pitchfork; donde falta, el de Last.fm. Para 1996–99, casi siempre el de Last.fm.</p>
+</section>
+
+<section class="bg-card bg-details" id="metodo">
+  <details>
+    <summary>Cómo se ha hecho</summary>
+    <dl>
+      <dt>Los datos</dt>
+      <dd><span data-k="totals.dataset">—</span> reseñas de la web de Pitchfork (enero de 1999 – <span data-k="last_review_txt">—</span>), recogidas por el proyecto <a href="https://github.com/olievans123/The-Fork">The Fork</a> con datos de MusicBrainz y Wikidata, más <span data-k="totals.recovered">—</span> reseñas recuperadas del Internet Archive.</dd>
+      <dt>Las reseñas de 1996 a 1999</dt>
+      <dd>La web actual de Pitchfork casi no tiene reseñas anteriores a 1999. La de entonces, pitchforkmedia.com, sí, y el <a href="https://web.archive.org/">Internet Archive</a> guardó copias desde abril de 1999. Cada página de reseña llevaba escondidos el artista, el disco, el sello, la nota y el autor, y de ahí salen las notas: coinciden en el 98 % de los casos en que la misma reseña está también en la web actual. El contador de la propia web («1.824 reseñas desde el 1 de febrero de 1996», en octubre de 1999) permite estimar que se ha recuperado más o menos el 85 % de lo publicado hasta entonces. De <span data-k="totals.recovered_era">—</span> reseñas se sabe que son anteriores a 2000; las otras <span data-k="totals.recovered_later">—</span> se archivaron por primera vez en 2000 o después y pueden ser de cualquier año entre 1996 y 2000, así que no entran en los gráficos, pero sí en el buscador.</dd>
+      <dt>Discos nuevos</dt>
+      <dd>Los gráficos solo cuentan discos nuevos, sin reediciones ni las reseñas de clásicos de los domingos, que se puntúan con otro criterio. Para las reseñas recuperadas se descartan las de discos que, según MusicBrainz, salieron mucho antes.</dd>
+      <dt>Una curiosidad</dt>
+      <dd>Las reseñas de 2000 que no están en la web actual de Pitchfork son más duras que las que sí están. Parece que, al cambiar de web, Pitchfork no se llevó todas las reseñas antiguas.</dd>
+      <dt>Los países</dt>
+      <dd>El país del artista viene de MusicBrainz y tiene errores; la lista de artistas españoles se ha revisado a mano.</dd>
+    </dl>
+  </details>
+</section>
+</div>
+
+<!-- ============================================================ ESPAÑA -->
+<div class="bg-panel" id="panel-espana" role="tabpanel" aria-labelledby="tab-espana" hidden>
+<header>
+  <p class="bg-eyebrow">Pitchfork · artistas de España y Latinoamérica</p>
+  <h1 class="bg-title">Pitchfork y España</h1>
+  <p class="bg-lede">Pitchfork ha reseñado <b data-k="spain_n">—</b> discos de <b data-k="spain_artists">—</b> artistas españoles. La nota más alta es para <b data-k="spain_top">—</b>. Los artistas de España y Latinoamérica han pasado de <b data-k="hisp_early">—</b> reseñas al año en los 2000 a <b data-k="hisp_late">—</b> desde 2017, los años de Rosalía y Bad Bunny.</p>
+</header>
+
+<section class="bg-card" id="c-lang">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Artistas de España y Latinoamérica reseñados cada año</h2>
+    <p class="bg-p">Por el país del artista. En Latinoamérica cuentan los países de habla hispana y Puerto Rico; los que más aparecen son Puerto Rico, México y Colombia.</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-legend" data-legend="lang"></div>
+  <div class="bg-chart" data-chart="lang" style="margin-top:12px"></div>
+  <div class="bg-table-wrap" data-table="lang" hidden></div>
+</section>
+
+<section class="bg-card" id="c-countries">
+  <div class="bg-card-head"><div>
+    <h2 class="bg-h2">Fuera de Estados Unidos y Reino Unido</h2>
+    <p class="bg-p">Reseñas por país del artista, sin contar Estados Unidos (<span data-k="us_pct">—</span> % de las reseñas con país) ni Reino Unido (<span data-k="gb_pct">—</span> %).</p>
+  </div><div class="bg-seg" role="group" aria-label="Vista"><button type="button" data-view="chart" aria-pressed="true">Gráfico</button><button type="button" data-view="table" aria-pressed="false">Tabla</button></div></div>
+  <div class="bg-chart" data-chart="countries"></div>
+  <div class="bg-table-wrap" data-table="countries" hidden></div>
+</section>
+
+<section class="bg-card" id="c-spain">
+  <h2 class="bg-h2">Todos los discos de artistas españoles</h2>
+  <p class="bg-p">De más a menos nota. Cada portada lleva a su reseña.</p>
+  <ul class="bg-grid" data-chart="spain"></ul>
+  <p class="bg-note">La lista de artistas se ha revisado a mano: el país que da MusicBrainz tenía a The Zombies como españoles y a Migala como estadounidenses.</p>
+</section>
+</div>
+
+<!-- ============================================================ EXPLORAR -->
+<div class="bg-panel" id="panel-explorar" role="tabpanel" aria-labelledby="tab-explorar" hidden>
+<header>
+  <p class="bg-eyebrow">Buscador · <span data-k="totals.reviews">—</span> reseñas</p>
+  <h1 class="bg-title">Buscar discos</h1>
+  <p class="bg-lede">Filtra por nota, año, género, país o crítico, y copia la lista para pasarla a Spotify u otra plataforma con <a href="https://soundiiz.com/">Soundiiz</a> o <a href="https://www.tunemymusic.com/">TuneMyMusic</a>. El enlace de la página guarda los filtros, así que puedes compartir tu lista.</p>
+</header>
+
+<section class="bg-card" aria-label="Filtros">
+  <form class="bg-filters" id="ex-form" autocomplete="off" onsubmit="return false">
+    <label class="bg-field bg-field-wide">Artista o disco<input type="search" name="q" placeholder="p. ej. Radiohead"></label>
+    <label class="bg-field">Nota: de… a…<span class="bg-pair"><select name="min" aria-label="Nota mínima"></select><select name="max" aria-label="Nota máxima"></select></span></label>
+    <label class="bg-field">Año de la reseña: de… a…<span class="bg-pair"><select name="desde" aria-label="Desde"></select><select name="hasta" aria-label="Hasta"></select></span></label>
+    <label class="bg-field">Género<select name="genero"></select></label>
+    <label class="bg-field">País del artista<select name="pais"></select></label>
+    <label class="bg-field">Crítico<input type="text" name="critico" list="ex-critics" placeholder="Cualquiera"></label>
+    <label class="bg-field">Por año<select name="top">
+      <option value="">Todos</option><option value="1">El mejor de cada año</option><option value="3">Los 3 mejores</option><option value="10">Los 10 mejores</option>
+    </select></label>
+    <datalist id="ex-critics"></datalist>
+  </form>
+  <div class="bg-checks">
+    <label><input type="checkbox" name="bnm" form="ex-form"> Solo Best New Music</label>
+    <label><input type="checkbox" name="nuevos" form="ex-form"> Solo discos nuevos</label>
+    <label><input type="checkbox" name="archivo" form="ex-form" checked> Incluir las reseñas recuperadas de 1996–2000</label>
+  </div>
+  <div class="bg-chips" id="ex-presets"><span class="bg-chips-label">Ideas:</span></div>
+</section>
+
+<section aria-label="Resultados">
+  <div class="bg-results-head">
+    <p class="bg-count" id="ex-count" aria-live="polite">Cargando las reseñas…</p>
+    <div class="bg-actions">
+      <label class="bg-sort">Ordenar<select name="orden" form="ex-form">
+        <option value="nota">Nota, de más a menos</option><option value="nota-asc">Nota, de menos a más</option>
+        <option value="reciente">Más recientes</option><option value="antigua">Más antiguas</option><option value="artista">Artista, A–Z</option>
+      </select></label>
+      <button type="button" class="bg-btn bg-btn-main" id="ex-copy">Copiar lista</button>
+      <button type="button" class="bg-btn" id="ex-csv">Descargar CSV</button>
+      <button type="button" class="bg-btn" id="ex-reset">Quitar filtros</button>
+    </div>
+  </div>
+  <p class="bg-status" id="ex-status" role="status"></p>
+  <ul class="bg-grid" id="ex-grid"></ul>
+  <div class="bg-more"><button type="button" class="bg-btn" id="ex-more" hidden>Ver más</button></div>
+</section>
+</div>
+
+<footer class="bg-footer">
+  <p>Datos: <a href="https://github.com/olievans123/The-Fork">The Fork</a> (reseñas de Pitchfork con MusicBrainz y Wikidata), <a href="https://web.archive.org/">Internet Archive</a> (pitchforkmedia.com, 1999–2003) y Last.fm (géneros). Las notas son de Pitchfork; cada disco enlaza a su reseña.</p>
+  <p>Datos actualizados el <span data-k="built_txt">—</span>. Hecho por <a href="https://gwenywere.github.io/">gwenywere</a>.</p>
+</footer>
+
+</div>
+</main>
+<script src="js/d3.v7.min.js"></script>
+<script src="js/common.js?v=1"></script>
+<script src="js/story.js?v=1"></script>
+<script src="js/explorer.js?v=1"></script>
+</body>
+</html>

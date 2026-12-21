@@ -1,0 +1,59 @@
+# ¿Se ha ablandado Pitchfork?
+
+Página estática (GitHub Pages) con treinta años de notas de Pitchfork y un buscador de discos.
+Se publica en https://gwenywere.github.io/pitchfork/
+
+- **¿Se ha ablandado?**: cómo han cambiado las notas de los discos nuevos desde 1996.
+- **Pitchfork y España**: artistas de España y Latinoamérica, y todos los discos de artistas españoles.
+- **Buscar discos**: filtros por nota, año, género, país y crítico; los filtros quedan en el
+  enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga en CSV.
+
+## Datos
+
+Los datos salen de la carpeta `../pitchfork`:
+
+| Archivo | Qué es |
+|---|---|
+| `data/fork_data_<fecha>.tsv` | todas las reseñas, también las recuperadas del Internet Archive (filas `wayback__…`) |
+| `data/fork_data_prepared_<fecha>.tsv` | lo mismo con los géneros completados con Last.fm (solo se usan los géneros) |
+| `data/wayback_reviews.json` | lo que se sabe de la fecha de cada reseña recuperada |
+
+Para rehacer los datos de la página después de actualizar `../pitchfork`:
+
+```bash
+python scripts/build_data.py
+```
+
+Escribe `data/story.json` (los gráficos, 30 KB) y `data/reviews.json` (el buscador, unos 5 MB;
+GitHub Pages lo sirve comprimido, ~1,3 MB). Después, sube `BG.DATA_V` en `js/common.js`
+para que los navegadores no mezclen datos nuevos con los viejos.
+
+`scripts/espana.json` es la lista revisada a mano de artistas de España: el país que da
+MusicBrainz tiene errores (The Zombies salían como españoles, Migala como estadounidenses).
+Los de `unverified` no se cuentan hasta comprobarlos.
+
+## Cómo se cuentan las cosas
+
+- Los gráficos usan solo **discos nuevos**: sin reediciones ni las reseñas de clásicos de los
+  domingos. En las reseñas recuperadas se descartan las de discos que, según MusicBrainz,
+  salieron dos o más años antes de la reseña.
+- **1996–99** es un solo bloque: las reseñas del Archive solo se pueden fechar como
+  "publicada antes de que se archivara la página". Incluye las reseñas de 1999 que sí están en
+  la web actual. Las recuperadas que se archivaron por primera vez en 2000 o después
+  pueden ser de 1996 a 2000 y no entran en los gráficos (sí en el buscador).
+- El país del artista es el de MusicBrainz; el campo de idioma del dataset no se usa
+  porque está deducido del país y falla mucho.
+
+## Diseño
+
+Mismo sistema que las otras páginas del sitio: grises y colores de `palette.css`, fuentes
+Inter, Space Grotesk y JetBrains Mono, d3 v7. Los colores de los gráficos se han comprobado
+con el validador de paletas (daltonismo y contraste, en modo claro y oscuro): morado para
+las notas altas y los críticos generosos, rojo para las bajas y los duros, y verde azulado
+para los gráficos de una sola serie. Cada gráfico tiene su vista de tabla.
+
+## Publicar
+
+```bash
+git add -A && git commit -m "Actualiza los datos" && git push
+```

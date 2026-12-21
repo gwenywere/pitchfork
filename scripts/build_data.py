@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Build the page's data files from the Pitchfork dataset in ../pitchfork.
+
+  data/story.json    aggregates for the charts (small, loads first)
+  data/reviews.json  every review, compact, for the explorer
+
+Inputs (the latest file of each kind, by the date in its name):
+  ../pitchfork/data/fork_data_<date>.tsv           every review, including the
+                                                   'wayback__' rows recovered from
+                                                   the Internet Archive
+  ../pitchfork/data/fork_data_prepared_<date>.tsv  genres filled in from Last.fm
+  ../pitchfork/data/wayback_reviews.json           what is known about the dates of
+                                                   the recovered reviews
+  scripts/espana.json                              hand-checked list of Spanish artists
+
+Usage:  python scripts/build_data.py [--pitchfork ../pitchfork]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+SITE = Path(__file__).resolve().parents[1]
+ERA = "1996–99"
+RECENT = "2020–26"
+MID = "2005–09"
+HISP = {"MX", "AR", "CO", "CL", "PE", "VE", "CU", "DO", "PR", "UY", "EC", "BO", "PY", "CR", "GT", "HN", "NI", "PA", "SV"}
+MIN_CRITIC = 100          # new-album reviews a critic needs to appear in the critics chart
+GENRES = {                # dataset name -> page name, in the page's order
+    "Rock": "Rock", "Electronic": "Electrónica", "Rap": "Rap", "Pop/R&B": "Pop/R&B",
+    "Experimental": "Experimental", "Folk/Country": "Folk/Country", "Metal": "Metal",
+    "Jazz": "Jazz", "Global": "Global", "Untagged": "Sin etiqueta",
+}
+PF_URL = "https://pitchfork.com/reviews/albums/"
+PF_IMG = re.compile(r"^https://media\.pitchfork\.com/photos/([0-9a-f]{24})/(1:1|master|16:9)/[^/]+/([^/]+)$")
+WB = "https://web.archive.org/web/"
+
+
+def latest(folder: Path, pattern: str, skip: str | None = None) -> Path:
+    files = sorted(p for p in folder.glob(pattern) if not (skip and skip in p.name))
+    if not files:
+        raise SystemExit(f"no {pattern} in {folder}")
+    return files[-1]
+
+
+def r1(x):
+    return None if x is None or pd.isna(x) else round(float(x), 2)
+
+
+def load(pf: Path) -> tuple[pd.DataFrame, dict]:
+    raw = latest(pf / "data", "fork_data_2*.tsv")
+    prep = latest(pf / "data", "fork_data_prepared_*.tsv")
+    print(f"reviews: {raw.name}\ngenres:  {prep.name}")
+    df = pd.read_csv(raw, sep="\t", low_memory=False)
+    pr = pd.read_csv(prep, sep="\t", low_memory=False)
+    side_path = pf / "data" / "wayback_reviews.json"
+    side = {r["id"]: r for r in json.loads(side_path.read_text())} if side_path.exists() else {}
+
+    df["id"] = df["id"].astype(str)
+    df["archive"] = df["id"].str.startswith("wayback__")
+    for c in ("bnm", "bnr", "is_new_release", "is_reissue"):
+        df[c] = df[c].astype(str).str.lower().eq("true")
+
+    # Genre: the prepared file's (Last.fm-filled) by id, then by album, then the raw one.
+    tagged = pr[pr["genre"].notna() & (pr["genre"] != "Untagged")]
+    by_id = dict(zip(pr["id"].astype(str), pr["genre"]))
+    by_key = dict(zip(tagged["_key"], tagged["genre"]))
+    df["genre"] = [
+        by_id.get(i) if isinstance(by_id.get(i), str) and by_id.get(i) != "Untagged"
+        else g if isinstance(g, str) and g != "Untagged"
+        else by_key.get(k, "Untagged")
+        for i, g, k in zip(df["id"], df["genre"], df["_key"])
+    ]
+    df.loc[~df["genre"].isin(GENRES), "genre"] = "Untagged"
+
+    # One spelling per critic ("Matt LeMay" / "Matt Lemay").
+    rv = df["reviewer"].fillna("").astype(str).str.strip()
+    norm = rv.str.lower().str.replace(r"[^a-z]", "", regex=True)
+    spelling = rv.groupby(norm).agg(lambda s: s.value_counts().index[0])
+    df["reviewer"] = norm.map(spelling).where(rv != "", None)
+
+    # Recovered reviews: dates from the sidecar; country from the same artist's other reviews.
+    df["published_before"] = df["id"].map(lambda i: (side.get(i) or {}).get("published_before"))
+    df["date_precision"] = df["id"].map(lambda i: (side.get(i) or {}).get("date_precision"))
+    known = df[~df["archive"] & df["country"].notna()]
+    artist_country = known.groupby(known["artist"].str.lower())["country"].agg(
+        lambda s: s.value_counts().index[0] if s.nunique() == 1 else None)
+    miss = df["archive"] & df["country"].isna()
+    df.loc[miss, "country"] = df.loc[miss, "artist"].str.lower().map(artist_country)
+    df.loc[df["country"] == "Unknown", "country"] = None
+
+    # Spain: country ES, corrected by hand (scripts/espana.json).
+    es = json.loads((SITE / "scripts" / "espana.json").read_text())
+    out = set(es["exclude"]) | set(es["unverified"])
+    df["spain"] = ((df["country"] == "ES") & ~df["artist"].isin(out)) | df["artist"].isin(es["include"])
+    df.loc[(df["country"] == "ES") & ~df["spain"], "country"] = None
+    df.loc[df["spain"], "country"] = "ES"
+
+    # Period for the time series: one bucket for everything published before 2000
+    # (the dataset's 1999 reviews plus the recovered pages first archived by 1999);
+    # single years from 2000 on, from the dataset only (recovered pages first archived in
+    # 2000 could be from any year 1996-2000).
+    def period(row):
+        if not row.archive:
+            return ERA if row.review_year <= 1999 else str(int(row.review_year))
+        ry, pb = row.review_year, row.published_before
+        if (pd.notna(ry) and ry <= 1999) or (isinstance(pb, str) and pb <= "1999-12-31"):
+            return ERA
+        return None
+    df["period"] = [period(r) for r in df.itertuples()]
+    # New albums only: re-reviews of old records (Sunday Reviews, reissues) are scored
+    # differently. Recovered reviews count unless MusicBrainz shows a much older release.
+    df["new_album"] = np.where(df["archive"], ~df["is_reissue"], df["is_new_release"] & ~df["bnr"])
+    return df, {"raw": raw.name, "prepared": prep.name, "spain": es}
+
+
+def stats(s: pd.Series) -> dict:
+    return {
+        "n": int(s.size), "mean": r1(s.mean()), "median": r1(s.median()), "sd": r1(s.std()),
+        "p10": r1(s.quantile(.1)), "p25": r1(s.quantile(.25)),
+        "p75": r1(s.quantile(.75)), "p90": r1(s.quantile(.9)),
+        "ge9": r1(100 * (s >= 9).mean()), "lt5": r1(100 * (s < 5).mean()),
+        "n_ge9": int((s >= 9).sum()), "n_lt5": int((s < 5).sum()),
+    }
+
+
+def build_story(df: pd.DataFrame, meta: dict) -> dict:
+    base = df[df["period"].notna() & df["new_album"]].copy()
+    periods = [ERA] + sorted(p for p in base["period"].unique() if p != ERA)
+    years = [int(p) for p in periods[1:]]
+    era_of = lambda p: ERA if p == ERA else MID if 2005 <= int(p) <= 2009 else RECENT if int(p) >= 2020 else None
+    base["era"] = base["period"].map(era_of)
+
+    by_period = [{"period": p, **stats(base.loc[base["period"] == p, "score"])} for p in periods]
+    eras = {e: stats(base.loc[base["era"] == e, "score"]) for e in (ERA, MID, RECENT)}
+    hist = {}
+    for e in (ERA, MID, RECENT):
+        s = base.loc[base["era"] == e, "score"]
+        b = np.minimum((s * 2).astype(int), 19)
+        hist[e] = [r1(100 * (b == i).mean()) for i in range(20)]
+
+    # Critics: average distance from the mean score of the same period.
+    base["dev"] = base["score"] - base.groupby("period")["score"].transform("mean")
+    yr = base["period"].map(lambda p: 1996 if p == ERA else int(p))
+    crit = (base.assign(yr=yr).dropna(subset=["reviewer"]).groupby("reviewer")
+            .agg(n=("score", "size"), dev=("dev", "mean"), mean=("score", "mean"),
+                 first=("yr", "min"), last=("yr", "max"), ge9=("score", lambda s: int((s >= 9).sum())),
+                 lt5=("score", lambda s: int((s < 5).sum()))))
+    crit = crit[crit["n"] >= MIN_CRITIC].sort_values("dev")
+    critics = [{"name": n, "n": int(r["n"]), "dev": r1(r["dev"]), "mean": r1(r["mean"]),
+                "first": int(r["first"]), "last": int(r["last"]), "ge9": int(r["ge9"]), "lt5": int(r["lt5"])}
+               for n, r in crit.iterrows()]
+
+    # Genres: share of the new albums with a genre, per period.
+    tagged = base[base["genre"] != "Untagged"]
+    share = (tagged.groupby(["period", "genre"]).size() / tagged.groupby("period").size() * 100)
+    genres = [{"genre": GENRES[g], "share": [r1(share.get((p, g), 0.0)) for p in periods]}
+              for g in GENRES if g != "Untagged"]
+
+    # Artists from Spain and Spanish-speaking Latin America, every review, dataset years.
+    # (By the artist's country: the dataset's language field is guessed from the country
+    # and wrong for many artists, so it is not used.)
+    ds = df[~df["archive"]]
+    years_all = list(range(1999, int(ds["review_year"].max()) + 1))
+    hisp = ds[ds["country"].isin(HISP)]
+    lang = [{"year": y, "spain": int(((ds["review_year"] == y) & ds["spain"]).sum()),
+             "other": int((hisp["review_year"] == y).sum())} for y in years_all]
+    spa_by_country = hisp["country"].value_counts().to_dict()
+    sp = df[df["spain"]].sort_values(["score", "review_date"], ascending=[False, True])
+    spain = [{"artist": txt(r.artist), "album": txt(r.album), "score": r1(r.score),
+              "year": None if pd.isna(r.review_year) else int(r.review_year),
+              "before": r.published_before if r.archive else None,
+              "bnm": bool(r.bnm), "genre": GENRES[r.genre], "lang": r.language if isinstance(r.language, str) else None,
+              "url": r.pitchfork_url, "img": img_url(r.image, r.archive)}
+             for r in sp.itertuples()]
+    ctry = ds["country"].where(ds["country"].notna(), None)
+    counts = ctry[~ctry.isin(["US", "GB"]) & ctry.notna()].value_counts()
+    countries = [{"code": c, "n": int(n)} for c, n in counts.items()]
+
+    rec = df[df["archive"]]
+    return {
+        "built": date.today().isoformat(),
+        "sources": {k: meta[k] for k in ("raw", "prepared")},
+        "last_review": ds["review_date"].max(),
+        "totals": {
+            "reviews": int(len(df)), "dataset": int((~df["archive"]).sum()),
+            "recovered": int(len(rec)), "recovered_era": int((rec["period"] == ERA).sum()),
+            "recovered_later": int(rec["period"].isna().sum()),
+            "new_albums_in_series": int(len(base)), "critics": len(critics),
+            "us": int((ds["country"] == "US").sum()), "gb": int((ds["country"] == "GB").sum()),
+            "with_country": int(ds["country"].notna().sum()),
+        },
+        "periods": periods, "years": years,
+        "by_period": by_period, "eras": eras, "hist": hist,
+        "critics": critics, "min_critic": MIN_CRITIC,
+        "genres": genres,
+        "lang": lang, "spa_by_country": spa_by_country, "spain": spain,
+        "spain_artists": int(df.loc[df["spain"], "artist"].nunique()),
+        "countries": countries,
+    }
+
+
+def txt(v):
+    return v if isinstance(v, str) else ""
+
+
+def clean(o):
+    """NaN -> None everywhere, so the JSON stays valid."""
+    if isinstance(o, float) and o != o:
+        return None
+    if isinstance(o, dict):
+        return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [clean(v) for v in o]
+    return o
+
+
+def img_url(u, archive):
+    return u if isinstance(u, str) and "/photos/undefined/" not in u else None
+
+
+def compact_img(u, archive):
+    if not isinstance(u, str) or "/photos/undefined/" in u:
+        return None
+    if archive:
+        return u[len(WB):] if u.startswith(WB) else u
+    m = PF_IMG.match(u)
+    return f"{m[1]}|{m[2]}|{m[3]}" if m else u
+
+
+def compact_url(u, archive):
+    if not isinstance(u, str):
+        return None
+    if archive:
+        return u[len(WB):] if u.startswith(WB) else u
+    return u[len(PF_URL):-1] if u.startswith(PF_URL) and u.endswith("/") and u.count("/") == 6 else u
+
+
+def build_reviews(df: pd.DataFrame) -> dict:
+    df = df.sort_values(["score", "review_date"], ascending=[False, False])
+    genres = list(GENRES.values())
+    gidx = {g: i for i, g in enumerate(GENRES)}
+    reviewers = sorted(df["reviewer"].dropna().unique(), key=str.lower)
+    ridx = {r: i for i, r in enumerate(reviewers)}
+    rows = []
+    for r in df.itertuples():
+        flags = (1 * r.bnm | 2 * r.bnr | 4 * bool(r.new_album) | 8 * r.is_reissue | 16 * r.archive
+                 | 32 * (r.language == "spa") | 64 * r.spain)
+        if r.archive:
+            # '<YYYY-MM' published before that month; '~YYYY-MM' seen as recent then
+            d = ("~" + r.review_date[:7]) if r.date_precision == "month" and isinstance(r.review_date, str) \
+                else ("<" + r.published_before[:7]) if isinstance(r.published_before, str) else None
+            y = None if pd.isna(r.review_year) else int(r.review_year)
+        else:
+            d, y = r.review_date, int(r.review_year)
+        rows.append([
+            txt(r.artist), txt(r.album), round(float(r.score), 1), d, y,
+            None if pd.isna(r.release_year) else int(r.release_year),
+            gidx[r.genre], ridx.get(r.reviewer), int(flags),
+            r.country if isinstance(r.country, str) else None,
+            compact_url(r.pitchfork_url, r.archive), compact_img(r.image, r.archive),
+        ])
+    return {"cols": ["artist", "album", "score", "date", "year", "release", "genre", "reviewer",
+                     "flags", "country", "url", "img"],
+            "flags": {"bnm": 1, "bnr": 2, "new": 4, "reissue": 8, "archive": 16, "spa": 32, "spain": 64},
+            "hisp": sorted(HISP),
+            "genres": genres, "reviewers": reviewers, "rows": rows}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--pitchfork", default=str(SITE.parent / "pitchfork"))
+    a = p.parse_args()
+    df, meta = load(Path(a.pitchfork))
+    story = build_story(df, meta)
+    reviews = build_reviews(df)
+    for name, obj in (("story.json", story), ("reviews.json", reviews)):
+        (SITE / "data" / name).write_text(
+            json.dumps(clean(obj), ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    t = story["totals"]
+    print(f"{t['reviews']:,} reviews ({t['recovered']:,} recovered: {t['recovered_era']:,} before 2000, "
+          f"{t['recovered_later']:,} undated), {t['new_albums_in_series']:,} new albums in the series")
+    for f in ("story.json", "reviews.json"):
+        print(f"  data/{f}: {(SITE / 'data' / f).stat().st_size / 1e6:.2f} MB")
+
+
+if __name__ == "__main__":
+    main()
