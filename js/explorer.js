@@ -15,6 +15,9 @@
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const pfImg = (i) => { if (!i) return null; if (i.startsWith('http')) return i; const [id, asp, file] = i.split('|'); return `https://media.pitchfork.com/photos/${id}/${asp}/w_360,c_limit/${file}`; };
   const WB = 'https://web.archive.org/web/';
+  // Recovered reviews: '@path' is the site's own copy of the cover (img/covers/path.webp), a full URL a
+  // Deezer or iTunes cover; anything else is the Archive's copy.
+  const arcImg = (i) => (i[0] === '@' ? `${BG.ROOT}img/covers/${i.slice(1)}.webp` : /^https?:/.test(i) ? i : WB + i);
   const tr = BG.tr;
 
   // ---------- data
@@ -30,7 +33,7 @@
         genre: r[c.genre], reviewer: r[c.reviewer] == null ? '' : data.reviewers[r[c.reviewer]], country: r[c.country] || '',
         bnm: !!(f & fl.bnm), bnr: !!(f & fl.bnr), isNew: !!(f & fl.new), archive, spa: !!(f & fl.spa),
         url: r[c.url] ? (archive ? WB + r[c.url] : r[c.url].startsWith('http') ? r[c.url] : `https://pitchfork.com/reviews/albums/${r[c.url]}/`) : null,
-        img: r[c.img] ? (archive ? WB + r[c.img] : pfImg(r[c.img])) : null,
+        img: r[c.img] ? (archive ? arcImg(r[c.img]) : pfImg(r[c.img])) : null,
         key: norm(r[c.artist] + ' ' + r[c.album]), i
       };
     });

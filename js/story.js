@@ -319,7 +319,8 @@
   function drawSpain() {
     const el = part('c-spain', 'chart');
     el.replaceChildren(...S.spain.map((a) => BG.albumCard({
-      artist: a.artist, album: a.album, score: a.score, url: a.url, img: a.img, bnm: a.bnm,
+      artist: a.artist, album: a.album, score: a.score, url: a.url, bnm: a.bnm,
+      img: a.img && !/^https?:/.test(a.img) ? BG.ROOT + a.img : a.img,   // img/covers/… is the site's own copy
       meta: [a.year ?? (a.before ? tr('antes de ', 'before ') + a.before.slice(0, 4) : ''), a.genre === 'Sin etiqueta' ? '' : BG.genre(a.genre)].filter(Boolean).join(' · ')
     })));
   }

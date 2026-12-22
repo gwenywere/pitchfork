@@ -14,6 +14,9 @@ Inputs (the latest file of each kind, by the date in its name):
   ../pitchfork/data/wayback_reviews.json           what is known about the dates of
                                                    the recovered reviews
   ../pitchfork/spotify_match_cache.json            Spotify matches made by fork_playlist.py
+  ../pitchfork/wayback_covers.json + wayback_covers/  covers of the recovered reviews
+                                                   (fork_wayback.py covers); copied to
+                                                   img/covers/ as small WebP files
   scripts/espana.json                              hand-checked list of Spanish artists
 
 Usage:  python scripts/build_data.py [--pitchfork ../pitchfork]
@@ -45,6 +48,7 @@ GENRES = {                # dataset name -> page name, in the page's order
 PF_URL = "https://pitchfork.com/reviews/albums/"
 PF_IMG = re.compile(r"^https://media\.pitchfork\.com/photos/([0-9a-f]{24})/(1:1|master|16:9)/[^/]+/([^/]+)$")
 WB = "https://web.archive.org/web/"
+COVERS = SITE / "img" / "covers"
 
 
 def latest(folder: Path, pattern: str, skip: str | None = None) -> Path:
@@ -226,7 +230,68 @@ def clean(o):
     return o
 
 
+def attach_covers(df: pd.DataFrame, pf: Path) -> pd.DataFrame:
+    """Recovered reviews' covers, from fork_wayback.py covers: a Deezer or iTunes link,
+    or the site's own copy of a downloaded one ('@<path>' for img/covers/<path>.webp:
+    the Archive is far too slow to serve a page of covers). A cover not looked for yet
+    keeps its Archive link; one found nowhere gets no image."""
+    idx_path = pf / "wayback_covers.json"
+    idx = json.loads(idx_path.read_text()) if idx_path.exists() else {}
+    if not idx:
+        return df
+    from PIL import Image
+
+    keep, made, none, pending, linked = set(), 0, 0, 0, 0
+    images = df["image"].astype(object).copy()
+    for i in df.index[df["archive"]]:
+        m = re.search(r"record-reviews/images/(.+)$", str(df.at[i, "image"]), re.I)
+        rel = re.sub(r"[^A-Za-z0-9._/-]", "_", m[1]) if m else None   # as fork_wayback.cover_rel
+        e = idx.get(rel) if rel and ".." not in rel.split("/") else None
+        if e is None or (e.get("file") and not (pf / e["file"]).exists()):
+            pending += 1
+            continue
+        if e.get("url"):
+            images[i] = e["url"]
+            linked += 1
+            continue
+        if not e.get("file"):
+            if "source" in e:        # looked for everywhere
+                images[i] = None
+                none += 1
+            else:                    # not on Deezer or iTunes; the Archive not tried yet
+                pending += 1
+            continue
+        stem = Path(rel).with_suffix("").as_posix()
+        src, out = pf / e["file"], COVERS / f"{stem}.webp"
+        if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+            try:
+                with Image.open(src) as im:
+                    rgba = im.convert("RGBA")
+            except OSError as e:     # a cut-off download: keep the Archive link
+                print(f"  cover not readable, skipped: {src} ({e})")
+                pending += 1
+                continue
+            rgba.thumbnail((300, 300), Image.LANCZOS)
+            flat = Image.new("RGB", rgba.size, "white")
+            flat.paste(rgba, mask=rgba.getchannel("A"))
+            out.parent.mkdir(parents=True, exist_ok=True)
+            flat.save(out, "WEBP", quality=82, method=6)
+            made += 1
+        keep.add(out)
+        images[i] = "@" + stem
+    for f in COVERS.rglob("*.webp"):          # covers no review uses any more
+        if f not in keep:
+            f.unlink()
+    print(f"Covers of recovered reviews: {linked:,} linked (Deezer, iTunes), {len(keep):,} copied to the site "
+          f"({made:,} made now), {none} none, {pending} still linked to the Archive")
+    df = df.copy()
+    df["image"] = images
+    return df
+
+
 def img_url(u, archive):
+    if isinstance(u, str) and u.startswith("@"):
+        return f"img/covers/{u[1:]}.webp"
     return u if isinstance(u, str) and "/photos/undefined/" not in u else None
 
 
@@ -234,6 +299,8 @@ def compact_img(u, archive):
     if not isinstance(u, str) or "/photos/undefined/" in u:
         return None
     if archive:
+        if u.startswith("@"):                # the site's copy: img/covers/<path>.webp
+            return u
         return u[len(WB):] if u.startswith(WB) else u
     m = PF_IMG.match(u)
     return f"{m[1]}|{m[2]}|{m[3]}" if m else u
@@ -345,6 +412,7 @@ def main():
     p.add_argument("--pitchfork", default=str(SITE.parent / "pitchfork"))
     a = p.parse_args()
     df, meta = load(Path(a.pitchfork))
+    df = attach_covers(df, Path(a.pitchfork))
     story = build_story(df, meta)
     reviews = build_reviews(df)
     spotify = build_spotify(reviews, Path(a.pitchfork) / "spotify_match_cache.json")

@@ -33,6 +33,7 @@ Los datos salen de la carpeta `../pitchfork`:
 | `data/fork_data_prepared_<fecha>.tsv` | lo mismo con los géneros completados con Last.fm (solo se usan los géneros) |
 | `data/wayback_reviews.json` | lo que se sabe de la fecha de cada reseña recuperada |
 | `spotify_match_cache.json` | las búsquedas en Spotify de `fork_playlist.py`: disco encontrado y sus canciones con su popularidad |
+| `wayback_covers.json` y `wayback_covers/` | las portadas de las reseñas recuperadas (`fork_wayback.py covers`): un enlace a la del mismo disco en Deezer o iTunes; si no está allí, la que usaba la web antigua, bajada del Archive, o la del Cover Art Archive |
 
 Para rehacer los datos de la página después de actualizar `../pitchfork`:
 
@@ -44,6 +45,26 @@ Escribe `data/story.json` (los gráficos, 30 KB), `data/reviews.json` (el buscad
 GitHub Pages lo sirve comprimido, ~1,3 MB) y `data/spotify.json` (la canción de cada disco, fila
 a fila con `reviews.json`; solo se descarga al pulsar «Descargar lista de Spotify»). Después, sube `BG.DATA_V` en `js/common.js`
 para que los navegadores no mezclen datos nuevos con los viejos.
+
+También pone las portadas de las reseñas recuperadas. Cada portada sale de un solo sitio, en este orden:
+
+1. Deezer o iTunes, si tienen el mismo disco (mismo artista y mismo título): la página enlaza
+   su imagen de 300 px, que carga rápido (unas 1.340).
+2. Si no, la que usaba la web antigua, bajada del Internet Archive, o la del Cover Art Archive:
+   se copian a `img/covers/` como WebP de unos 7 KB (unas 960; borra las que ya no usa ninguna
+   reseña). La página no las enlaza en el Archive porque tarda demasiado en dar una página
+   entera de portadas y muchas no llegaban a salir.
+
+Para buscar las de reseñas nuevas (las que ya tiene no las vuelve a buscar):
+
+```bash
+cd ../pitchfork
+python fork_wayback.py covers --workers 1 --delay 3   # despacio: el Archive bloquea si vas rápido
+```
+
+Si el Archive rechaza varias descargas seguidas, se para (código 3): vuelve a lanzarlo más tarde
+y sigue donde lo dejó. Las entradas con `"matched": "by hand"` en `wayback_covers.json` son
+portadas comprobadas a mano (títulos escritos distinto en las tiendas).
 
 Para buscar en Spotify los discos que faltan (necesita las claves de Spotify en `../pitchfork/.env`;
 solo consulta el catálogo, no toca tu cuenta):
