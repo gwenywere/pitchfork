@@ -1,8 +1,8 @@
 // Shared helpers: language, number formats, tabs, tooltips, legends, chart/table toggle.
-// The page comes in Spanish (/pitchfork/) and English (/pitchfork/en/); <html lang> picks the
+// The page comes in English (/pitchfork/) and Spanish (/pitchfork/es/); <html lang> picks the
 // language and <html data-root> says where the shared data/ folder is.
 window.BG = window.BG || {};
-BG.DATA_V = '3';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
+BG.DATA_V = '4';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
 BG.lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 BG.EN = BG.lang === 'en';
 BG.tr = (es, en) => (BG.EN ? en : es);

@@ -1,8 +1,9 @@
 # ¿Se ha ablandado Pitchfork?
 
 Página estática (GitHub Pages) con treinta años de notas de Pitchfork y un buscador de discos.
-Se publica en https://gwenywere.github.io/pitchfork/ (español) y
-https://gwenywere.github.io/pitchfork/en/ (inglés).
+Se publica en https://gwenywere.github.io/pitchfork/ (inglés, la versión principal) y
+https://gwenywere.github.io/pitchfork/es/ (español). La antigua dirección `/pitchfork/en/`
+redirige a la principal, conservando la pestaña y los filtros del enlace.
 
 - **¿Se ha ablandado?**: cómo han cambiado las notas de los discos nuevos desde 1996.
 - **Pitchfork y España**: artistas de España y Latinoamérica, y todos los discos de artistas españoles.
@@ -14,13 +15,13 @@ https://gwenywere.github.io/pitchfork/en/ (inglés).
 
 ## Dos idiomas
 
-- `index.html` (español) y `en/index.html` (inglés) tienen la misma estructura y los mismos
+- `index.html` (inglés) y `es/index.html` (español) tienen la misma estructura y los mismos
   `id`: un cambio en una hay que hacerlo también en la otra.
 - Los textos que escribe JavaScript van en pares `BG.tr('español', 'English')`. El idioma
-  sale de `<html lang>`, y `<html data-root="../">` le dice a la versión inglesa dónde está `data/`.
+  sale de `<html lang>`, y `<html data-root="../">` le dice a la versión española dónde está `data/`.
 - Los nombres de los filtros en el enlace (`#explorar?min=9&genero=1`) son los mismos en los dos
   idiomas, y el enlace «English» / «Español» los conserva.
-- `img/og.png` e `img/og-en.png` son las imágenes para compartir de cada versión.
+- `img/og.png` (inglés) e `img/og-es.png` (español) son las imágenes para compartir de cada versión.
 
 ## Datos
 
