@@ -71,8 +71,14 @@ solo consulta el catálogo, no toca tu cuenta):
 
 ```bash
 cd ../pitchfork
-python fork_playlist.py lista.tsv        # un TSV con columnas artist y album
+python fork_playlist.py lista.tsv --delay 1   # un TSV con columnas artist y album
 ```
+
+Con miles de discos tarda horas (unos 1,6 s por disco; los 28.000 de diciembre de 2026 llevaron
+tres tandas), así que mejor dentro de `tmux`. Si Spotify bloquea la aplicación (el bloqueo dura
+hasta 24 horas después de empezar), el script guarda lo que tiene, dice cuándo acaba el bloqueo y
+para; el mismo comando sigue donde lo dejó. Al terminar, `python scripts/build_data.py` y sube
+`BG.DATA_V`.
 
 `scripts/espana.json` es la lista revisada a mano de artistas de España: el país que da
 MusicBrainz tiene errores (The Zombies salían como españoles, Migala como estadounidenses).
