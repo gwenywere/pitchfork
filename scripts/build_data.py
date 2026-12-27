@@ -25,8 +25,10 @@ Usage:  python scripts/build_data.py [--pitchfork ../pitchfork]
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import re
+import unicodedata
 import time
 from datetime import date
 from pathlib import Path
@@ -345,37 +347,120 @@ def build_reviews(df: pd.DataFrame) -> dict:
             "genres": genres, "reviewers": reviewers, "rows": rows}
 
 
+_LETTERS = str.maketrans({"ø": "o", "æ": "ae", "œ": "oe", "đ": "d", "ł": "l", "þ": "th", "ð": "d", "ı": "i"})
+
+
+def _fold(s: str) -> str:
+    """Lowercase without accents: 'Björk' -> 'bjork'."""
+    s = unicodedata.normalize("NFKD", (s or "").casefold().translate(_LETTERS))
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
 def _norm(s: str) -> str:
-    """fork_playlist.py's normalisation; falls back to plain lowercase for
-    names with no Latin letters, which would otherwise all normalise to ''."""
-    s = (s or "").lower()
-    t = re.sub(r"[^a-z0-9]+", "", re.sub(r"\[.*?\]|\(.*?\)", " ", s))
-    return t or s.strip()
+    """fork_playlist.py's normalisation: no case, accents, spaces, punctuation or
+    bracketed extras, '&' or ' + ' read as 'and'; letters of other scripts stay, so two
+    Japanese names don't both become ''."""
+    f = re.sub(r"\s\+\s", " and ", _fold(s).replace("&", " and "))
+    t = re.sub(r"[\W_]+", "", re.sub(r"\[.*?\]|\(.*?\)", " ", f))
+    return t or re.sub(r"[\W_]+", "", f) or f.strip()
 
 
 def _artist(s: str) -> str:
-    s = re.sub(r"^the\s+", "", (s or "").lower().replace("&", " and ").strip())
-    return _norm(s)
+    return _norm(re.sub(r"^the\s+", "", _fold(s).strip()))
+
+
+def _mangled(s: str) -> str:
+    """The name as a source that lost its accented letters spells it ('Bjrk',
+    "Sinad O'Connor"), when those are the only non-ASCII letters: not for
+    'DNA修复音乐', which isn't DNA."""
+    if not all(ord(c) < 128 or "LATIN" in unicodedata.name(c, "") for c in s or "" if c.isalpha()):
+        return ""
+    k = re.sub(r"[^a-z0-9]+", "", re.sub(r"^the\s+", "", (s or "").lower().strip()))
+    return k if len(k) >= 4 else ""
+
+
+def _whole(s: str) -> set[str]:
+    return {_artist(s), _mangled(s)} - {""}
+
+
+def _parts(s: str) -> set[str]:
+    """Each name of a credit: 'Bobby Kapp & Matthew Shipp'."""
+    parts = re.split(r",|/|&|\band\b|\bwith\b|\bfeat\.?|\bx\b", s or "", flags=re.I)
+    return {_artist(x) for x in parts if len(_artist(x)) >= 4}
+
+
+def _names(s: str) -> set[str]:
+    """A credit and each of its names."""
+    return _whole(s) | _parts(s)
+
+
+def _acts(s: str) -> set[str]:
+    """The acts of a credit split only where they surely part: 'Damon & Naomi,
+    Kurihara' is Damon & Naomi and Kurihara."""
+    return {_artist(x) for x in re.split(r",|;|\s/\s", s or "")} - {""}
+
+
+def _various(pf: str) -> bool:
+    return (pf or "").strip().lower() == "various artists"
 
 
 def same_artist(pf: str, sp: str) -> bool:
-    """Spotify's artist is Pitchfork's, or one of the names in a credit like
-    'Ives Ensemble, Morton Feldman'. Compilations never count: 'Various
-    Artists' on Spotify is any other compilation."""
-    if (pf or "").strip().lower() == "various artists":
+    """Spotify's artist is Pitchfork's, or they share a name of a credit like
+    'Ives Ensemble, Morton Feldman' or 'Bobby Kapp & Matthew Shipp'.
+    Compilations never count: 'Various Artists' on Spotify is any other
+    compilation."""
+    return not _various(pf) and bool(_names(pf) & _names(sp))
+
+
+def own_name(pf: str, sp: str) -> bool:
+    """Spotify credits Pitchfork's artist under their own name, not with a
+    partner: the same name, or one of the names of Pitchfork's credit ('Talib
+    Kweli' for 'Talib Kweli & Hi-Tek'), the same names joined another way
+    ('Trent Reznor and Atticus Ross'), or the artist and their band ('Elvis
+    Costello & The Attractions'). Not 'Iran & Rangel' for Iran, 'Kitty, Daisy &
+    Lewis' for Kitty or 'Kool & The Gang feat. Lauryn Hill' for Lauryn Hill.
+    fork_playlist.py's find_album uses the same rule."""
+    if _various(pf):
         return False
-    want = _artist(sp)
-    if _artist(pf) == want:
+    if _whole(sp) & (_names(pf) | _acts(pf)):
         return True
-    parts = re.split(r",|/|&|\band\b|\bwith\b|\bfeat\.?|\bx\b", pf or "", flags=re.I)
-    return any(len(_artist(x)) >= 4 and _artist(x) == want for x in parts)
+    if len(_parts(sp)) >= 2 and _parts(sp) == _parts(pf):
+        return True
+    band = re.match(r"(.+?)\s*(?:&|\+|\band\b)\s*(?:the|his|her)\s", _fold(sp) + " ")
+    return bool(band) and bool(_whole(band.group(1)) & _whole(pf))
+
+
+_EDITION = re.compile(r"\s[-–—]\s[^-–—]*\b(remaster\w*|deluxe|edition|expanded|anniversary|version|reissue|"
+                      r"bonus|mono|stereo|ep|single|legacy|special|collector\w*)\b[^-–—]*$|\s+e\.?p\.?$", re.I)
+
+
+def _title(s: str) -> str:
+    return _norm(_EDITION.sub("", s or ""))
+
+
+def _main(s: str) -> str:
+    """A title without its subtitle: 'Imagine: Digitally Remastered and Remixed' -> 'imagine'."""
+    main = re.split(r":\s|\s/\s?|/\s|\s[-–—]\s", s or "", maxsplit=1)[0]
+    return _title(main) if len(_norm(main)) >= 3 else ""
+
+
+def same_title(a: str, b: str) -> bool:
+    """The same album but for edition labels, brackets or a subtitle, or a
+    close title: 'Let's Have a Dream -1974 One Step Festival' for 'Let's Have
+    a Dream (1974 One Step Festival)'. fork_playlist.py has the same rule."""
+    ta, tb = _title(a), _title(b)
+    short, long_ = sorted((ta, tb), key=len)
+    return (ta == tb or bool(_main(a)) and _main(a) in (tb, _main(b)) or bool(_main(b)) and _main(b) == ta
+            or len(short) >= 8 and long_.startswith(short)
+            or difflib.SequenceMatcher(None, ta, tb).ratio() >= 0.75)
 
 
 def build_spotify(reviews: dict, cache_path: Path) -> dict:
     """The song each review's album contributes to a playlist: its most popular
     track on Spotify. A match is 'exact' when Spotify has the same artist and
     album title, 'fuzzy' when only the artist agrees (another edition or a
-    compilation); matches by a different artist are dropped."""
+    compilation); matches by a different artist are dropped, and so is
+    another album credited to the artist with a partner."""
     cache = {}
     for attempt in range(5):           # fork_playlist.py may be rewriting the file right now
         try:
@@ -393,9 +478,11 @@ def build_spotify(reviews: dict, cache_path: Path) -> dict:
         if not m or not tracks:
             rows.append(None)
             continue
-        exact = m.get("confidence") == "exact" or (
-            same_artist(r[0], m.get("artist")) and _artist(m.get("name")) == _artist(r[1]))
-        if not exact and not same_artist(r[0], m.get("artist")):
+        same = same_artist(r[0], m.get("artist"))
+        exact = m.get("confidence") == "exact" or (same and _artist(m.get("name")) == _artist(r[1]))
+        # another album: by the artist under their own name; one with a partner
+        # ('Iran & Rangel' for Iran) only if it is this album in another edition
+        if not exact and not (own_name(r[0], m.get("artist")) or same and same_title(m.get("name"), r[1])):
             rows.append(None)
             continue
         t = max(tracks, key=lambda t: t.get("popularity") or 0)

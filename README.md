@@ -80,6 +80,13 @@ hasta 24 horas después de empezar), el script guarda lo que tiene, dice cuándo
 para; el mismo comando sigue donde lo dejó. Al terminar, `python scripts/build_data.py` y sube
 `BG.DATA_V`.
 
+Con `--research` vuelve a buscar los discos que encontró una búsqueda anterior y se salta los
+ya buscados con la actual (así se hizo con `spotify_retry.tsv`, 5.117 discos sin canción, en
+diciembre de 2026; unos 3 s por disco). Si el disco no está, la página usa otro del mismo
+artista, solo si Spotify lo acredita a su nombre (o con su banda: «Elvis Costello & The
+Attractions»); uno con otro artista («Iran & Rangel» para Iran) solo cuenta si es el mismo disco
+en otra edición.
+
 `scripts/espana.json` es la lista revisada a mano de artistas de España: el país que da
 MusicBrainz tiene errores (The Zombies salían como españoles, Migala como estadounidenses).
 Los de `unverified` no se cuentan hasta comprobarlos.
