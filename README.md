@@ -11,7 +11,9 @@ redirige a la principal, conservando la pestaña y los filtros del enlace.
   enlace (`#explorar?min=9&hasta=1999`), y la lista se copia o se descarga como
   lista de Spotify (CSV con las columnas de Exportify, una canción por disco). El archivo
   se llama según los filtros (`pitchfork-nota-9-10_1996-1999_rap_bnm.csv`), y Soundiiz,
-  TuneMyMusic y `fork_playlist.py --push` usan ese nombre para la playlist.
+  TuneMyMusic, `fork_playlist.py --push` y `scripts/spotify_playlist.py` usan ese nombre para la
+  playlist. `scripts/spotify_playlist.py` es para quien tenga su propia aplicación de Spotify:
+  crea la lista en su cuenta a partir del CSV (instrucciones al principio del script).
 
 ## Dos idiomas
 
