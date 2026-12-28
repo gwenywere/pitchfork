@@ -2,7 +2,7 @@
 // The page comes in English (/pitchfork/) and Spanish (/pitchfork/es/); <html lang> picks the
 // language and <html data-root> says where the shared data/ folder is.
 window.BG = window.BG || {};
-BG.DATA_V = '8';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
+BG.DATA_V = '9';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
 BG.lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 BG.EN = BG.lang === 'en';
 BG.tr = (es, en) => (BG.EN ? en : es);
@@ -185,12 +185,14 @@ BG.albumCard = (a) => {
   link.append(cover, BG.el('span', 'bg-album-a', a.artist), BG.el('span', 'bg-album-b', a.album));
   if (a.meta) link.append(BG.el('span', 'bg-album-m', a.meta));
   li.append(link);
-  if (a.spotify) {   // the album's id on Spotify; a link of its own, next to the review's
-    const sp = BG.el('a', 'bg-album-sp', 'Spotify ↗');
-    sp.href = 'https://open.spotify.com/album/' + a.spotify; sp.target = '_blank'; sp.rel = 'noopener';
-    sp.setAttribute('aria-label', `${a.artist}, ${a.album}: ${BG.tr('escuchar en Spotify', 'listen on Spotify')}`);
-    li.append(sp);
-  }
+  // Spotify, a link of its own next to the review's: the album if its id is known, or else a search.
+  const sp = BG.el('a', 'bg-album-sp', a.spotify ? 'Spotify ↗' : BG.tr('Buscar en Spotify ↗', 'Search Spotify ↗'));
+  const first = (s) => s.split(/\s\/\s?|\/\s/)[0];   // a joint review: its first album
+  const query = [a.artist === 'Various Artists' ? '' : first(a.artist), first(a.album).replace(/\[.*?\]|\s+EP$/g, '')].join(' ').replace(/[/\s]+/g, ' ').trim();
+  sp.href = 'https://open.spotify.com/' + (a.spotify ? 'album/' + a.spotify : 'search/' + encodeURIComponent(query));
+  sp.target = '_blank'; sp.rel = 'noopener';
+  sp.setAttribute('aria-label', `${a.artist}, ${a.album}: ${a.spotify ? BG.tr('escuchar en Spotify', 'listen on Spotify') : BG.tr('buscar en Spotify', 'search Spotify')}`);
+  li.append(sp);
   return li;
 };
 

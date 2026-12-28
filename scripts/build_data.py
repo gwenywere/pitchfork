@@ -455,6 +455,41 @@ def same_title(a: str, b: str) -> bool:
             or difflib.SequenceMatcher(None, ta, tb).ratio() >= 0.75)
 
 
+_ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "10"}
+_OTHER_VERSION = re.compile(r"\b(remix\w*|live|demos?|instrumentals?|sampler|acoustic|unplugged|dub|episode)\b")
+
+
+def _numbers(s: str) -> set:
+    """The numbers in a title, outside brackets and edition labels: 'Vol. II' and 'Volume 2' both give {'2'}."""
+    words = re.findall(r"\d+|[^\W\d_]+", re.sub(r"\[.*?\]|\(.*?\)", " ", _fold(_EDITION.sub("", s or ""))))
+    return {str(int(w)) if w.isdecimal() else _ROMAN[w] for i, w in enumerate(words)
+            if w.isdecimal() or w in _ROMAN and (w not in ("i", "v", "x") or i and words[i - 1] in
+                                               ("vol", "volume", "pt", "part", "act", "chapter", "book"))}
+
+
+def same_album(artist: str, pf: str, sp: str) -> bool:
+    """Spotify's album is the one reviewed, though titled a little differently:
+    'Imagine' for 'Imagine: Digitally Remastered and Remixed', 'Ghost' for 'Ghost
+    EP', or the first album of a joint review. Stricter than same_title, as the
+    page links to it: not the next volume, a remix or live album, nor two
+    albums that only share the part before the subtitle."""
+    first = re.split(r"\s/\s?|/\s", pf or "")[0]
+    for a in dict.fromkeys((pf, first)):
+        ta, tb, ma, mb = _title(a), _title(sp), _main(a), _main(sp)
+        if not ta or not tb or _numbers(a) != _numbers(sp):
+            continue
+        if set(_OTHER_VERSION.findall(_fold(sp))) - set(_OTHER_VERSION.findall(_fold(a))):
+            continue
+        if ta == tb:
+            return True
+        # one title is the other plus a subtitle; not for 'The Isley Brothers: The RCA Victor Masters'
+        if (ma == tb or mb == ta) and _artist(artist) != _artist(a if mb == ta else sp):
+            return True
+        if min(len(ta), len(tb)) >= 8 and difflib.SequenceMatcher(None, ta, tb).ratio() >= 0.9:
+            return True
+    return False
+
+
 def build_spotify(reviews: dict, cache_path: Path) -> tuple[dict, dict]:
     """The song each review's album contributes to a playlist: its most popular
     track on Spotify. A match is 'exact' when Spotify has the same artist and
@@ -463,7 +498,7 @@ def build_spotify(reviews: dict, cache_path: Path) -> tuple[dict, dict]:
     another album credited to the artist with a partner.
 
     Also returns {(artist, album): Spotify album id}, for the cards' links: exact
-    matches only, as a fuzzy one is often a different album."""
+    matches and those same_album accepts; other fuzzy ones are different albums."""
     cache = {}
     for attempt in range(5):           # fork_playlist.py may be rewriting the file right now
         try:
@@ -489,7 +524,7 @@ def build_spotify(reviews: dict, cache_path: Path) -> tuple[dict, dict]:
             rows.append(None)
             continue
         t = max(tracks, key=lambda t: t.get("popularity") or 0)
-        if exact and m.get("id"):
+        if m.get("id") and (exact or same and same_album(r[0], r[1], m.get("name"))):
             albums[(r[0], r[1])] = m["id"]
         n_exact += exact
         n_fuzzy += not exact
