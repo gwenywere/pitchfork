@@ -126,7 +126,7 @@ svg .bg-hit:focus-visible{stroke:var(--color-fg);stroke-width:1.5px}
 .bg-tab{font-family:var(--f-mono);font-size:12px;letter-spacing:0.06em;text-transform:uppercase;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;color:var(--color-fg-muted);cursor:pointer}
 .bg-tab:hover{color:var(--color-fg)}
 .bg-tab[aria-selected="true"]{color:var(--color-fg);border-bottom-color:var(--color-fg);font-weight:600}
-.bg-tab:focus-visible,.bg-seg button:focus-visible,.bg-chip:focus-visible,.bg-btn:focus-visible,.bg-album:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.bg-tab:focus-visible,.bg-seg button:focus-visible,.bg-chip:focus-visible,.bg-btn:focus-visible,.bg-album:focus-visible,.bg-album-sp:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
 .bg-panel{display:flex;flex-direction:column;gap:var(--cds-gap-xl)}
 .bg-panel[hidden]{display:none}
 
@@ -175,6 +175,7 @@ svg .bg-hit:focus-visible{stroke:var(--color-fg);stroke-width:1.5px}
 .bg-album-a{font-weight:600;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 .bg-album-b{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
 .bg-album-m{font-size:11.5px;color:var(--color-fg-muted);line-height:1.35}
+.bg-album-sp{display:inline-block;margin-top:2px;padding:4px 0;font-size:11.5px;line-height:1.35;color:var(--c-acc)}
 .bg-album:hover .bg-album-b{text-decoration:underline}
 .bg-more{display:flex;justify-content:center;margin-top:var(--cds-gap-lg)}
 .bg-status{font-size:12.5px;color:var(--color-fg-muted);min-height:1.5em;margin:var(--cds-gap-sm) 0 0}

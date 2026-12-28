@@ -34,6 +34,7 @@
         bnm: !!(f & fl.bnm), bnr: !!(f & fl.bnr), isNew: !!(f & fl.new), archive, spa: !!(f & fl.spa),
         url: r[c.url] ? (archive ? WB + r[c.url] : r[c.url].startsWith('http') ? r[c.url] : `https://pitchfork.com/reviews/albums/${r[c.url]}/`) : null,
         img: r[c.img] ? (archive ? arcImg(r[c.img]) : pfImg(r[c.img])) : null,
+        spotify: r[c.spotify] || null,
         key: norm(r[c.artist] + ' ' + r[c.album]), i
       };
     });
@@ -145,7 +146,7 @@
         prev = r.group;
       }
       grid.append(BG.albumCard({
-        artist: r.artist, album: r.album, score: r.score, url: r.url, img: r.img,
+        artist: r.artist, album: r.album, score: r.score, url: r.url, img: r.img, spotify: r.spotify,
         tag: r.archive ? tr('Archivo', 'Archive') : r.bnm ? 'BNM' : r.bnr ? 'BNR' : null,
         meta: [dateTxt(r), D.genres[r.genre] === 'Sin etiqueta' ? '' : BG.genre(D.genres[r.genre]), r.reviewer].filter(Boolean).join(' · ')
       }));

@@ -2,7 +2,7 @@
 // The page comes in English (/pitchfork/) and Spanish (/pitchfork/es/); <html lang> picks the
 // language and <html data-root> says where the shared data/ folder is.
 window.BG = window.BG || {};
-BG.DATA_V = '7';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
+BG.DATA_V = '8';   // bump when data/*.json is rebuilt, so browsers don't mix new code with old data
 BG.lang = document.documentElement.lang === 'en' ? 'en' : 'es';
 BG.EN = BG.lang === 'en';
 BG.tr = (es, en) => (BG.EN ? en : es);
@@ -168,7 +168,7 @@ BG.getJSON = async (url) => {
   return r.json();
 };
 
-// ---------- album card (Spain list and explorer): {artist, album, score, url, img, tag, meta}
+// ---------- album card (Spain list and explorer): {artist, album, score, url, img, tag, meta, spotify}
 BG.albumCard = (a) => {
   const li = BG.el('li'), link = BG.el('a', 'bg-album');
   if (a.url) { link.href = a.url; link.target = '_blank'; link.rel = 'noopener'; }
@@ -185,6 +185,12 @@ BG.albumCard = (a) => {
   link.append(cover, BG.el('span', 'bg-album-a', a.artist), BG.el('span', 'bg-album-b', a.album));
   if (a.meta) link.append(BG.el('span', 'bg-album-m', a.meta));
   li.append(link);
+  if (a.spotify) {   // the album's id on Spotify; a link of its own, next to the review's
+    const sp = BG.el('a', 'bg-album-sp', 'Spotify ↗');
+    sp.href = 'https://open.spotify.com/album/' + a.spotify; sp.target = '_blank'; sp.rel = 'noopener';
+    sp.setAttribute('aria-label', `${a.artist}, ${a.album}: ${BG.tr('escuchar en Spotify', 'listen on Spotify')}`);
+    li.append(sp);
+  }
   return li;
 };
 

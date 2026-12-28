@@ -43,8 +43,8 @@ Para rehacer los datos de la página después de actualizar `../pitchfork`:
 python scripts/build_data.py
 ```
 
-Escribe `data/story.json` (los gráficos, 30 KB), `data/reviews.json` (el buscador, unos 5 MB;
-GitHub Pages lo sirve comprimido, ~1,3 MB) y `data/spotify.json` (la canción de cada disco, fila
+Escribe `data/story.json` (los gráficos, 30 KB), `data/reviews.json` (el buscador, unos 6 MB;
+GitHub Pages lo sirve comprimido, ~2,5 MB) y `data/spotify.json` (la canción de cada disco, fila
 a fila con `reviews.json`; solo se descarga al pulsar «Descargar lista de Spotify»). Después, sube `BG.DATA_V` en `js/common.js`
 para que los navegadores no mezclen datos nuevos con los viejos.
 

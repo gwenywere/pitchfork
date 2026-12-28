@@ -455,12 +455,15 @@ def same_title(a: str, b: str) -> bool:
             or difflib.SequenceMatcher(None, ta, tb).ratio() >= 0.75)
 
 
-def build_spotify(reviews: dict, cache_path: Path) -> dict:
+def build_spotify(reviews: dict, cache_path: Path) -> tuple[dict, dict]:
     """The song each review's album contributes to a playlist: its most popular
     track on Spotify. A match is 'exact' when Spotify has the same artist and
     album title, 'fuzzy' when only the artist agrees (another edition or a
     compilation); matches by a different artist are dropped, and so is
-    another album credited to the artist with a partner."""
+    another album credited to the artist with a partner.
+
+    Also returns {(artist, album): Spotify album id}, for the cards' links: exact
+    matches only, as a fuzzy one is often a different album."""
     cache = {}
     for attempt in range(5):           # fork_playlist.py may be rewriting the file right now
         try:
@@ -470,7 +473,7 @@ def build_spotify(reviews: dict, cache_path: Path) -> dict:
             time.sleep(2)
     else:
         raise SystemExit(f"{cache_path} is not valid JSON")
-    rows, n_exact, n_fuzzy = [], 0, 0
+    rows, n_exact, n_fuzzy, albums = [], 0, 0, {}
     for r in reviews["rows"]:
         e = cache.get(f"{r[0]}::{r[1]}")
         m = (e or {}).get("match")
@@ -486,12 +489,14 @@ def build_spotify(reviews: dict, cache_path: Path) -> dict:
             rows.append(None)
             continue
         t = max(tracks, key=lambda t: t.get("popularity") or 0)
+        if exact and m.get("id"):
+            albums[(r[0], r[1])] = m["id"]
         n_exact += exact
         n_fuzzy += not exact
         rows.append([t["id"], t["name"], m.get("name"), m.get("artist"), t.get("popularity"), int(exact)])
     print(f"  Spotify: {n_exact:,} exact + {n_fuzzy:,} same-artist matches of {len(rows):,} reviews "
           f"({len(cache):,} albums looked up)")
-    return {"cols": ["track_id", "track", "album", "artist", "popularity", "exact"], "rows": rows}
+    return {"cols": ["track_id", "track", "album", "artist", "popularity", "exact"], "rows": rows}, albums
 
 
 def main():
@@ -502,7 +507,12 @@ def main():
     df = attach_covers(df, Path(a.pitchfork))
     story = build_story(df, meta)
     reviews = build_reviews(df)
-    spotify = build_spotify(reviews, Path(a.pitchfork) / "spotify_match_cache.json")
+    spotify, albums = build_spotify(reviews, Path(a.pitchfork) / "spotify_match_cache.json")
+    reviews["cols"].append("spotify")
+    for r in reviews["rows"]:
+        r.append(albums.get((r[0], r[1])))
+    for s in story["spain"]:
+        s["spotify"] = albums.get((s["artist"], s["album"]))
     for name, obj in (("story.json", story), ("reviews.json", reviews), ("spotify.json", spotify)):
         (SITE / "data" / name).write_text(
             json.dumps(clean(obj), ensure_ascii=False, separators=(",", ":"), allow_nan=False))
